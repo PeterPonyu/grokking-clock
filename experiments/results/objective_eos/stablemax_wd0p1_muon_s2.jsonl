@@ -1,0 +1,5 @@
+{"_meta": {"op": "add", "head": "stablemax", "optimizer": "muon", "weight_decay": 0.1, "seed": 2, "lr": 0.001, "muon_lr": 0.02, "d_model": 128, "n_layers": 2, "two_over_eta_ref": 100.0}}
+{"step": 0, "train_acc": 0.010626992210745811, "test_acc": 0.010451726615428925, "train_loss": 4.606174945831299, "test_loss": 4.60136604309082, "sharpness": 12.07342529296875, "ratio_to_2_over_eta": 0.1207342529296875}
+{"step": 500, "train_acc": 1.0, "test_acc": 1.0, "train_loss": 0.15744328498840332, "test_loss": 0.15844017267227173, "sharpness": 3.647212028503418, "ratio_to_2_over_eta": 0.03647212028503418}
+{"step": 1000, "train_acc": 1.0, "test_acc": 1.0, "train_loss": 0.02611558511853218, "test_loss": 0.026284992694854736, "sharpness": 0.22374624013900757, "ratio_to_2_over_eta": 0.0022374624013900756}
+{"_summary": true, "optimizer": "muon", "head": "stablemax", "weight_decay": 0.1, "seed": 2, "memorize_step": 500, "grok_step": 500, "final_test_acc": 1.0, "two_over_eta_ref": 100.0, "sharpness_final": 0.22374624013900757, "sharpness_at_grok": 3.647212028503418, "sharpness_max": 12.07342529296875}

@@ -1,0 +1,184 @@
+{
+  "new_namespace": "experiments/results/eos_tiny_ultragoal_replicates",
+  "rows": [
+    {
+      "path": "experiments/results/eos_tiny/lr0.05_ce_k3_temp1.0_L2_s0.jsonl",
+      "loss": "ce",
+      "seed": 0,
+      "final_ratio": 0.023552860319614413,
+      "final_ratio_nan": false,
+      "max_lambda_max": 216.14657592773438,
+      "eos_threshold": 40.0,
+      "final_train_acc": 1.0,
+      "final_test_acc": 0.5588235259056091,
+      "n_nan_hist": 0
+    },
+    {
+      "path": "experiments/results/eos_tiny/lr0.05_ce_k3_temp1.0_L2_s1.jsonl",
+      "loss": "ce",
+      "seed": 1,
+      "final_ratio": 0.02197924703359604,
+      "final_ratio_nan": false,
+      "max_lambda_max": 155.9754180908203,
+      "eos_threshold": 40.0,
+      "final_train_acc": 1.0,
+      "final_test_acc": 0.4313725531101227,
+      "n_nan_hist": 0
+    },
+    {
+      "path": "experiments/results/eos_tiny/lr0.05_ce_k3_temp1.0_L2_s2.jsonl",
+      "loss": "ce",
+      "seed": 2,
+      "final_ratio": 0.03247215747833252,
+      "final_ratio_nan": false,
+      "max_lambda_max": 235.2406005859375,
+      "eos_threshold": 40.0,
+      "final_train_acc": 1.0,
+      "final_test_acc": 0.46078431606292725,
+      "n_nan_hist": 0
+    },
+    {
+      "path": "experiments/results/eos_tiny/lr0.05_mse_k3_temp1.0_L2_s0.jsonl",
+      "loss": "mse",
+      "seed": 0,
+      "final_ratio": null,
+      "final_ratio_nan": true,
+      "max_lambda_max": 451.93939208984375,
+      "eos_threshold": 40.0,
+      "final_train_acc": 0.5146341323852539,
+      "final_test_acc": 0.4705882668495178,
+      "n_nan_hist": 60
+    },
+    {
+      "path": "experiments/results/eos_tiny/lr0.05_mse_k3_temp1.0_L2_s1.jsonl",
+      "loss": "mse",
+      "seed": 1,
+      "final_ratio": null,
+      "final_ratio_nan": true,
+      "max_lambda_max": 329.25128173828125,
+      "eos_threshold": 40.0,
+      "final_train_acc": 0.5121951103210449,
+      "final_test_acc": 0.5882353186607361,
+      "n_nan_hist": 60
+    },
+    {
+      "path": "experiments/results/eos_tiny/lr0.05_mse_k3_temp1.0_L2_s2.jsonl",
+      "loss": "mse",
+      "seed": 2,
+      "final_ratio": null,
+      "final_ratio_nan": true,
+      "max_lambda_max": 409.5220947265625,
+      "eos_threshold": 40.0,
+      "final_train_acc": 0.4878048896789551,
+      "final_test_acc": 0.5490196347236633,
+      "n_nan_hist": 60
+    },
+    {
+      "path": "experiments/results/eos_tiny_ultragoal_replicates/lr0.05_ce_k3_temp1.0_L2_s3.jsonl",
+      "loss": "ce",
+      "seed": 3,
+      "final_ratio": 0.031173795461654663,
+      "final_ratio_nan": false,
+      "max_lambda_max": 192.95803833007812,
+      "eos_threshold": 40.0,
+      "final_train_acc": 1.0,
+      "final_test_acc": 0.5,
+      "n_nan_hist": 0
+    },
+    {
+      "path": "experiments/results/eos_tiny_ultragoal_replicates/lr0.05_ce_k3_temp1.0_L2_s4.jsonl",
+      "loss": "ce",
+      "seed": 4,
+      "final_ratio": 0.0363621711730957,
+      "final_ratio_nan": false,
+      "max_lambda_max": 141.6300048828125,
+      "eos_threshold": 40.0,
+      "final_train_acc": 1.0,
+      "final_test_acc": 0.5980392098426819,
+      "n_nan_hist": 0
+    },
+    {
+      "path": "experiments/results/eos_tiny_ultragoal_replicates/lr0.05_ce_k3_temp1.0_L2_s5.jsonl",
+      "loss": "ce",
+      "seed": 5,
+      "final_ratio": 0.06706015467643738,
+      "final_ratio_nan": false,
+      "max_lambda_max": 184.5034942626953,
+      "eos_threshold": 40.0,
+      "final_train_acc": 1.0,
+      "final_test_acc": 0.529411792755127,
+      "n_nan_hist": 0
+    },
+    {
+      "path": "experiments/results/eos_tiny_ultragoal_replicates/lr0.05_mse_k3_temp1.0_L2_s3.jsonl",
+      "loss": "mse",
+      "seed": 3,
+      "final_ratio": null,
+      "final_ratio_nan": true,
+      "max_lambda_max": 332.7271728515625,
+      "eos_threshold": 40.0,
+      "final_train_acc": 0.507317066192627,
+      "final_test_acc": 0.44117647409439087,
+      "n_nan_hist": 60
+    },
+    {
+      "path": "experiments/results/eos_tiny_ultragoal_replicates/lr0.05_mse_k3_temp1.0_L2_s4.jsonl",
+      "loss": "mse",
+      "seed": 4,
+      "final_ratio": null,
+      "final_ratio_nan": true,
+      "max_lambda_max": 394.8598937988281,
+      "eos_threshold": 40.0,
+      "final_train_acc": 0.5195121765136719,
+      "final_test_acc": 0.37254902720451355,
+      "n_nan_hist": 60
+    },
+    {
+      "path": "experiments/results/eos_tiny_ultragoal_replicates/lr0.05_mse_k3_temp1.0_L2_s5.jsonl",
+      "loss": "mse",
+      "seed": 5,
+      "final_ratio": null,
+      "final_ratio_nan": true,
+      "max_lambda_max": 570.0038452148438,
+      "eos_threshold": 40.0,
+      "final_train_acc": 0.497560977935791,
+      "final_test_acc": 0.5784313678741455,
+      "n_nan_hist": 60
+    }
+  ],
+  "aggregate": {
+    "ce": {
+      "n": 6,
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "n_final_ratio_nan": 0,
+      "n_train_acc_full": 6,
+      "median_max_lambda_max": 188.73076629638672,
+      "median_final_train_acc": 1.0,
+      "median_final_ratio_finite": 0.03182297646999359
+    },
+    "mse": {
+      "n": 6,
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "n_final_ratio_nan": 6,
+      "n_train_acc_full": 0,
+      "median_max_lambda_max": 402.1909942626953,
+      "median_final_train_acc": 0.5097560882568359,
+      "median_final_ratio_finite": null
+    }
+  },
+  "interpretation": "At eta=0.05, CE remains trainable/self-stabilizing in 6/6 seeds whereas MSE produces NaN final sharpness ratio and chance-level train accuracy in 6/6 seeds."
+}
