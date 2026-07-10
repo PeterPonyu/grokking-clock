@@ -14,5 +14,11 @@ scratch (GPU recommended): `python experiments/<study>/run_*.py`. Runs are seede
 numpy. All inputs are synthetic and fully specified in the code, except large
 standard datasets (MNIST / WikiText) which are not bundled.
 
+## Scale-hardening additions (v1.3, 2026-07)
+- `experiments/tools/run_20260707_scaleladder.py` (+ `gapB_common.py`) and
+  `experiments/results/scaleladder_obj/` (144 runs): the four-rung objective x optimizer
+  scale ladder (p,d) in {(97,128),(251,256),(337,384),(337,512)} x {softmax,mse} x
+  {adamw,muon} x lambda {0,0.03,0.1} x 3 seeds. Set `GAPB_RESULTS_ROOT` to redirect output.
+
 ## License
 Code: MIT (`LICENSE`). Result logs: CC BY 4.0. See `CITATION.cff`.
