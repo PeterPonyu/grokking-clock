@@ -30,6 +30,7 @@ Plus:
 Outputs balanced_slope_refit.json + balanced_slope_refit.md in this directory.
 CPU-only.
 """
+from pathlib import Path
 import glob
 import json
 import os
@@ -37,7 +38,7 @@ import os
 import numpy as np
 from scipy import stats
 
-EXP = "/home/zeyufu/Desktop/dl-research/experiments"
+EXP = str(Path(__file__).resolve().parents[3] / 'experiments')
 RES = os.path.join(EXP, "results")
 OUT = os.path.join(EXP, "revision2026", "B")
 PILOT = os.path.join(EXP, "revision2026", "pilot-AB", "p1b1_fp32ladder")

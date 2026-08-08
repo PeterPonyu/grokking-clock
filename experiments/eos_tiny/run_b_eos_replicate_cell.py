@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse, json, sys
 from pathlib import Path
 
-ROOT=Path('/home/zeyufu/Desktop/dl-research')
+ROOT=Path(__file__).resolve().parents[2]
 EXP=ROOT/'experiments/eos_tiny'
 OUT=ROOT/'experiments/results/eos_tiny_ultragoal_replicates'
 if str(EXP) in sys.path: sys.path.remove(str(EXP))
