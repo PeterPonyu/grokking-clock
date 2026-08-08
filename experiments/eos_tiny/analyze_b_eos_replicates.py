@@ -4,7 +4,7 @@ import json, math
 from pathlib import Path
 from statistics import median
 
-ROOT=Path('/home/zeyufu/Desktop/dl-research')
+ROOT=Path(__file__).resolve().parents[2]
 BASE=ROOT/'experiments/results/eos_tiny'
 EXT=ROOT/'experiments/results/eos_tiny_ultragoal_replicates'
 VERDICT=EXT/'eos_replicate_verdict.json'
