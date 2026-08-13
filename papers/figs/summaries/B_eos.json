@@ -1,0 +1,39 @@
+{
+  "artifact": "B_eos",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "How does sharpness evolve during training?",
+      "sources": [
+        "experiments/results/eos_tiny/*.jsonl",
+        "experiments/results/eos_tiny_ultragoal_replicates/*.jsonl"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "What peak-sharpness ratio separates objectives?",
+      "sources": [
+        "experiments/results/figures-018/eos_sharpness_verdict.json"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "How do optimizer and objective interact?",
+      "sources": [
+        "experiments/results/eos_tiny/*.jsonl",
+        "experiments/results/eos_tiny_ultragoal_replicates/*.jsonl"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "How sensitive is the onset to learning rate?",
+      "sources": [
+        "experiments/results/figures-deepcheck/b_eos_dense_summary.json"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

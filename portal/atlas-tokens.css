@@ -1,0 +1,28 @@
+:root {
+  --paper: #efe6d4;
+  --paper-deep: #e4d6bc;
+  --fold: #f7f1e4;
+  --ink: #1a1612;
+  --ink-soft: #4a433a;
+  --gall: #2c261c;
+  --rule: #c4b49a;
+  --contour: #c45c32;
+  --contour-deep: #8b3a2a;
+  --isobar-low: #d9ccb4;
+  --isobar-mid: #c9a07a;
+  --isobar-high: #a85a3c;
+  --hachure: #6a5c48;
+  --link: #6b3a28;
+  --focus-ring: #c45c32;
+  --font-display: "Source Serif 4", "Source Serif Pro", Palatino, serif;
+  --font-body: "Source Sans 3", "Source Sans Pro", "Nimbus Sans", sans-serif;
+  --space-1: 8px;
+  --space-2: 12px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 64px;
+  --radius-fold: 0 0 10px 10px;
+  --radius-plate: 0;
+  --legend-width: 252px;
+}

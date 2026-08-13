@@ -1,0 +1,1908 @@
+%% Paper B — canonical manuscript (venue-neutral), LaTeX (generic article).
+%% Compile: lualatex; bibtex; lualatex; lualatex
+%% LuaLaTeX is the canonical engine since the 2026-06-28 R-TikZ figure migration.
+%% Derived venue workspaces use pdflatex instead -- see papers/VERSIONS.md.
+%% Self-contained: figures are standalone vector PDFs in figures/; bibliography is inline (thebibliography). No external ../figs or ../references.bib dependency.
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage[round]{natbib}
+\usepackage{hyperref}
+\hypersetup{
+colorlinks=true, linkcolor=[rgb]{0.10,0.15,0.45}, citecolor=[rgb]{0.05,0.30,0.20}, urlcolor=[rgb]{0.25,0.10,0.35},
+  pdftitle={The grokking clock has several hands: precision, objective, weight decay, and optimizer partition the grokking-delay regime map},
+  pdfauthor={Zeyu Fu},
+  pdfsubject={Optimizer, precision, objective, and weight-decay factors in grokking-delay regimes},
+  pdfkeywords={grokking, optimizer dynamics, numerical precision, objective functions, weight decay, transformers}
+}
+\usepackage{tablefootnote}
+\usepackage{orcidlink}
+\let\openbox\relax
+\usepackage{amsthm}
+\usepackage[framemethod=default]{mdframed}
+\input{../figs/figpreamble.tex}
+
+% Numbered Proposition environment with a light box
+\theoremstyle{definition}
+\newtheorem{proposition}{Proposition}
+\mdfdefinestyle{propstyle}{%
+  linecolor=black!40, linewidth=0.6pt,
+  backgroundcolor=black!3,
+  innertopmargin=6pt, innerbottommargin=6pt,
+  innerleftmargin=8pt, innerrightmargin=8pt,
+  skipabove=6pt, skipbelow=6pt
+}
+
+% Tighter float placement to reduce whitespace
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+
+% Typesetting hygiene: suppress widow/orphan lines
+\widowpenalty=10000
+\clubpenalty=10000
+
+\begin{document}
+
+\title{Precision, objective, weight decay, and optimizer partition the grokking-delay regime map}
+
+\author{Zeyu Fu\,\orcidlink{0009-0001-8329-0108}\\
+State Key Laboratory of Trauma and Chemical Poisoning, Institute of Combined Injury,\\
+Chongqing Engineering Research Center for Nanomedicine, College of Preventive Medicine,\\
+Army Medical University, Chongqing, China\\
+\href{mailto:fuzeyu09@gmail.com}{fuzeyu09@gmail.com}}
+\date{}
+
+\maketitle
+
+\begin{abstract}
+Grokking---generalization that arrives long after a network has fit its training
+set---has attracted two competing causal accounts: a numerical one (floating-point
+absorption nulls the gradients of fitted examples) and a geometric one (a weight-decay
+norm-separation clock). Both are stated in one corner of the design space: cross-entropy
+at standard precision. On a controlled modular-addition testbed we factor the grokking
+delay against numerical precision, training objective, weight decay $\lambda$, and
+optimizer in linked sweeps, and find that each published account applies in only one
+regime. The delay--$\lambda$ scaling is precision-bounded: the fp32 cross-entropy slope
+is clearly negative ($-0.46\pm0.07$ over $43$ runs) but collapses to $0.00$ in a
+pure-bf16/no-master-weight path, where the decoupled weight-decay update is rounded away,
+while full fp64 traps low-weight-decay runs entirely. The training objective moves the
+weight-decay boundary of grokking under AdamW: for probability-space mean-squared error
+the within-budget grokking probability collapses below $\lambda\approx0.03$, where
+cross-entropy, StableMax, and logit-space MSE grok at $\lambda\approx0$; under the
+orthogonalizing optimizer Muon this dependence vanishes and grokking is near-instant at
+zero weight decay, trivializing the clock. Two auxiliary testbeds bound the partition
+rather than confirming it: an Edge-of-Stability marker on parity classification (where
+the task stays unsolved and the arm is exploratory) and an SGD-momentum trainability
+cliff on Boolean-degree regression. The grokking delay is thus set by a precision
+$\times$ objective $\times$ weight-decay $\times$ optimizer interaction; no single
+quantity is ``the'' clock, and pure-bf16 update paths without fp32 master weights
+silently nullify weight decay below a predictable threshold
+($\lambda^{*}\approx1.95$), replicated in 30M-parameter FineWeb byte-level pretraining.
+\end{abstract}
+
+\vspace{4pt}\noindent\textbf{Keywords:} grokking; weight decay; edge of stability;
+numerical precision; training dynamics; implicit bias
+
+% Highlights (submitted separately as highlights.txt; each bullet <=85 characters):
+% - Linked sweeps show the grokking delay is an interaction, not one quantity
+% - The delay-decay slope is precision-bounded: negative at fp32, zero in pure bf16
+% - Pure-bf16 rounds weight decay away; fp32 master weights restore the clock
+% - Under AdamW, prob-MSE grokking probability collapses below weight decay 0.03
+% - Muon trivializes the grokking clock: near-instant at zero weight decay
+
+\section{Introduction}
+\label{sec:intro}
+Grokking---the abrupt onset of generalization long after a network has interpolated its
+training data---was first reported by \citet{power2022grokking} on modular-arithmetic
+tasks and has since become a controlled probe of late-phase training dynamics in
+transformers and beyond \citep{mohamadi2024whygrok}. Beyond the circuit-efficiency competition account \citep{varma2023circuiteff} and the adaptive-optimizer slingshot cycles of \citet{thilak2022slingshot}, two mechanistic accounts have been advanced for the delay
+between memorization and generalization. The first is numerical: \citet{prieto2025stablemax}
+attribute the delay to \emph{Softmax Collapse}, in which, once the training examples are
+fit, the softmax saturates and floating-point absorption nulls their gradients, so
+optimization wastes time in a na\"ive loss-minimization plateau; their proposed remedy,
+StableMax, is a numerically stabilized cross-entropy. The second is geometric: the
+norm-separation delay law \citep{khanh2026normseparation} derives the delay from a
+weight-decay-driven contraction with rate $\gamma_{\mathrm{eff}}=\eta\lambda$, predicting
+that the delay scales with weight decay $\lambda$ as the norm ratio is driven down. Both
+accounts are established in a single corner of the design space---cross-entropy loss,
+standard fp32 precision, and (for the geometric account) softmax with SGD/AdamW---and
+neither has been stress-tested outside it.
+
+These accounts are not obviously mutually exclusive, but they make different claims about
+what sets the clock. The numerical account locates the delay in floating-point
+behaviour; the geometric account locates it in the optimizer's contraction rate. If both are
+correct, they should agree on the delay wherever their assumptions overlap; if instead each
+holds only in the corner where it was measured, the “clock” is not one quantity but several,
+and the practical lesson changes with the regime. A separate
+line of work has begun to localize a cross-entropy critical weight decay $\lambda_c$ below
+which grokking does not occur \citep[$\approx0.0158$ on a comparable
+testbed;][]{verma2026weightdecay}, and shows that a masked-diffusion training objective
+removes grokking entirely \citep{huang2026maskeddiffusion}. The role of weight decay as the
+primary trigger for grokking is well documented \citep{liu2023omnigrok}, its late-phase implicit bias provably induces the transition \citep{lyu2024dichotomy}, and mechanistic
+interpretability work identifies structured weight-norm contraction as the key progress
+measure during the delay \citep{nanda2023progress}---each result occupying one further
+corner of the same space. What has not been done is a set of linked precision,
+loss-objective, weight-decay, and optimizer sweeps that adjudicates the accounts against
+one another and establishes the boundaries of each.
+
+We run those linked sweeps on a controlled modular-addition testbed and report a
+four-dimensional regime map. We deliberately trade scale for control: a single small testbed
+lets us hold every nuisance variable fixed while one axis varies, which is what isolating a
+reparameterization effect requires (we return to the scope this buys, and its limits, in
+Section~\ref{sec:limitations}). Our contributions are:
+\begin{enumerate}
+  \item \textbf{Precision bounds the delay--$\lambda$ slope.} The fp32 slope
+    ($-0.46\pm0.07$ over $43$ runs, a level-means fit over five $\lambda$ levels with
+    $\mathrm{df}=3$ and $95\%$ CI $[-0.67,-0.24]$, which still excludes the theoretical
+    $-1$ at $p=0.0039$; $-0.50\pm0.09$ on the original nine-run population;
+    ordering-grade $-0.37$ to $-0.52$ across replication
+    populations, Section~\ref{sec:precision})
+    is the only well-defined clock measurement: the bf16 slope of $0.00$ is an arithmetic
+    artifact---the decoupled weight-decay update \citep{loshchilov2019adamw} is rounded
+    away in our pure-bf16/no-master-weight path (Proposition~\ref{prop:bf16};
+    Section~\ref{sec:precision})---and fp64 traps rather than steepens
+    (Section~\ref{sec:precision}). Pure-bf16 parameter update paths without fp32 master
+    weights \citep{micikevicius2018mixedprecision,kalamkar2019bfloat16,zamirai2021bf16} silently nullify
+    weight decay, a practically important warning for modern low-precision training stacks.
+  \item \textbf{The training objective reparameterizes $\lambda_c$, but only under AdamW.}
+    Probability-space MSE moves the grokking boundary to a finite weight decay: the
+    within-budget grokking probability collapses below $\lambda\approx0.03$ ($3/10$
+    seeds grok within $30$k steps at $\lambda=0.01$ versus $10/10$ at $\lambda\geq0.03$;
+    right-censored at the budget) where cross-entropy, StableMax, and logit-space MSE
+    grok at $\lambda=0$; the
+    shift is within the MSE family, not an MSE-class law (Section~\ref{sec:objective}).
+    A four-rung scale ladder shows the critical point is itself corner-bound: it
+    vanishes monotonically with scale (Section~\ref{sec:scale}).
+  \item \textbf{The orthogonalizing optimizer Muon collapses the clock
+    \citep{nguyen2026spectralflattening}.} Under Muon,
+    grokking is near-instant across all objectives and weight-decay values, so there is no
+    objective-$\lambda_c$ gradient to compare---a “no-clock” regime distinct from the
+    lazy-to-rich transition literature \citep{kumar2024lazytorich} (Section~\ref{sec:objective}).
+    A matched-learning-rate cross confirms this is an optimizer-family effect: raising
+    AdamW's step size to Muon's leaves its delay--$\lambda$ slope steep, so the Muon
+    flatness is not a $10\times$ effective-step-size artifact. The no-clock regime is
+    also scale-invariant: median grok step $100$--$200$ at every rung of the four-rung
+    ladder (Section~\ref{sec:scale}).
+  \item \textbf{The Edge-of-Stability (EoS) $2/\eta$ marker is loss-dependent.} Cross-entropy
+    self-stabilizes where MSE diverges at large step sizes, so the $2/\eta$ threshold of
+    \citet{cohen2021eos} is bounded to the loss-function corner (Section~\ref{sec:eos}).
+  \item \textbf{A cross-testbed boundary: SGD-momentum has a trainability cliff.}
+    On a Boolean-degree regression testbed (distinct from mod-add), SGD with momentum (SGDM) is trainable
+    only in a narrow (width $\times$ learning-rate) corner while Muon shows no such
+    cliff; target structure modulates the cliff edge, providing an optimizer-family
+    boundary that complements the grokking-clock results (Section~\ref{sec:cliff}).
+\end{enumerate}
+All claims are negative controls and regime
+boundaries; where a popular reading is unsupported (the
+bf16 “flat clock,” a monotone three-precision slope law, an MSE-class grokking law, a
+Muon “erasure” of the objective shift) we say so. Figure~\ref{fig:scheme} summarizes the design and the regime map it produces.
+
+Figure~\ref{fig:meta-slope} gives descriptive context for the precision sweep:
+every study we surveyed of the grokking delay--$\lambda$ relationship reports a near-inverse
+law, yet the realised point estimates scatter between roughly $-0.35$ and $-1$, below
+the theoretical $-1$ (the scatter is descriptive, not evidence for any account:
+propagating plausible endpoint uncertainty through the derived exponents leaves them
+mutually indistinguishable, Appendix~\ref{app:metaslope-uncertainty}). The
+numerical-precision axis is one factor the prior corner-measurements held fixed, and it
+is the organizing axis of the regime map below.
+
+\begin{figure}[t]
+\centering
+\figtikz[\linewidth]{B_scheme}
+\caption{Study design and headline finding. Two published single-mechanism accounts of the grokking delay---numerical (softmax collapse) and geometric (a weight-decay norm-separation clock)---are tested in linked sweeps that factor the delay against numerical precision, training objective, weight decay, and optimizer on one modular-addition testbed. Each account holds in exactly one corner: the delay--$\lambda$ clock is real at fp32, erased by a rounding artifact in pure-bf16 update paths (and restored by fp32 master weights), trapped at fp64, reparameterized by the objective only under AdamW, and trivialized by Muon; SGD-momentum adds a trainability cliff. No single quantity is “the” clock.}
+\label{fig:scheme}
+\end{figure}
+
+\section{Methods}
+\label{sec:setup}
+All experiments use a two-layer GrokTransformer ($d_{\mathrm{model}}=128$, 4 heads, MLP
+ratio 4; ${\approx}420$k parameters) trained full-batch on modular addition
+$\bmod\ p=97$ for up to 30k steps. The linked sweep axes are: numerical precision (dtype)
+$\in\{\text{fp32},\text{fp64},\text{bf16}\}$, with bf16 applied as a full-model cast without fp32 master weights; loss head
+$\in\{$softmax cross-entropy, StableMax cross-entropy, probability-space MSE,
+logit-space MSE$\}$; optimizer $\in\{$AdamW, Muon \citep{jordan2024muon}$\}$; and weight decay
+$\lambda\in\{0,0.01,0.03,0.1,0.3,1.0\}$; with 3 seeds per cell (2 seeds at the precision
+scale-up audit of Section~\ref{sec:scale}, due to throughput; the objective $\times$
+optimizer scale ladder there uses 3). The core readouts are the
+memorization step (first step with train accuracy $\geq0.99$), the grok step (first step
+with test accuracy $\geq0.95$), the delay ratio (grok/memorize), and the delay--$\lambda$
+log--log slope per cell. Diagnostic probes are recorded at evaluation steps: the
+gradient--NLM (naive-loss-minimization direction) cosine is the cosine between the
+live task gradient and the pure logit-scaling surrogate direction; the softmax
+saturation rate is the fraction of rows whose maximum softmax probability,
+computed in fp32, exceeds $1-10^{-7}$; and the logit norm is the mean $\ell_2$
+norm of the logit rows. Train/test splits, optimizer hyperparameters,
+and evaluation cadence are held fixed across the cells of an arm so that the only
+differences between cells are the swept axes (cadence differs between arms;
+Table~\ref{tab:lambdagrids}); unless a cell states otherwise, AdamW uses $\eta=10^{-3}$ and Muon uses
+$\eta=10^{-2}$ (the values that enter Proposition~\ref{prop:bf16} and the $2/\eta$ markers of
+Table~\ref{tab:objective-lambdac}). A separate Edge-of-Stability arm sweeps
+MSE/CE $\times$ learning rate $\eta$ with a power-iteration sharpness probe; this
+optimization sharpness threshold ($\approx2/\eta$) is conceptually
+distinct from the floating-point “edge of numerical stability” of
+\citet{prieto2025stablemax}.
+
+Because fp64 full-model training runs at roughly $1/64$ throughput on consumer GPUs, and
+because the precision behaviour is mapped by the precision arm of Section~\ref{sec:precision},
+the objective and optimizer sweeps of Section~\ref{sec:objective} are fp32. Table~\ref{tab:hyperparams} summarizes the shared configuration.
+
+\paragraph{Design disclosure: grids, cadences, and multiplicity.}
+The study is an exploratory regime-mapping design, not a preregistered confirmatory
+one: arms were added sequentially, and later grids were chosen after inspecting earlier
+arms. Three consequences are made explicit. First, the weight-decay grids and
+evaluation cadences differ across arms (Table~\ref{tab:lambdagrids}); every slope or
+threshold quoted in the text names the grid it was fit on, and cross-arm comparisons
+are made only on matching grids. Second, the Edge-of-Stability learning-rate grid of
+Section~\ref{sec:eos} is adaptive---the neighbour audits at
+$\eta\in\{0.012,0.025,0.05,0.075,0.1\}$ were placed after the initial arm located the
+boundary---so the EoS arm is labelled exploratory and its boundary values are
+descriptive rather than confirmatory estimates. Third, we report many cell-level
+contrasts without a formal multiple-comparison correction; we therefore restrict
+claims to regime boundaries that reproduce across independent arms (e.g.\ the
+five-$\lambda$ hardening refit of Table~\ref{tab:precision-slopes} and the censored
+refits of Appendix~\ref{app:censored}) and label single-arm observations as such.
+Where a fine-cadence (5-step) measurement exists it is the primary reported number,
+with the coarse 100-step reading reported as an evaluation floor
+(Sections~\ref{sec:precision} and~\ref{sec:objective}).
+
+\begin{table}[htbp]
+\centering
+\caption{Weight-decay grids, evaluation cadences, and seed counts per arm. All arms are
+softmax CE $\times$ AdamW/Muon on mod-add $p{=}97$ unless stated; slopes are only ever
+compared within a single row or on explicitly matching grids. The bottom block lists
+the 2026 revision arms, which use fresh seeds disjoint from the archived arms.}
+\label{tab:lambdagrids}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lllc@{}}
+\toprule
+Arm & $\lambda$ grid & Eval cadence & Seeds \\
+\midrule
+Precision $\times$ $\lambda$ factorial (Sec.~\ref{sec:precision}) & $\{0, 0.01, 0.1, 1.0\}$ & $100$ & $3$ \\
+Fine-cadence rescue arm (probe-free) & $\{0, 1.0\}$ & $5$ & $3$ \\
+Five-$\lambda$ hardening refit & $\{0.01, 0.03, 0.1, 0.3, 1.0\}$ & $100$ & $3$ \\
+fp32-master-weight control & $\{0, 0.01, 0.1, 1.0\}$ & $100$ & $3$ \\
+Objective $\times$ optimizer sweep (Sec.~\ref{sec:objective}) & $\{0, 0.01, 0.03, 0.1, 0.3, 1.0\}$ & $100$ & $3$ \\
+Dense weight-decay ladder & $\{0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0\}$ & $50$ & $3$ \\
+Matched-learning-rate cross & $\{0, 0.01, 0.1, 1.0\}$ & $100$ & $3$ \\
+Precision audit, $p{=}251$ (Sec.~\ref{sec:scale}) & $\{0, 0.01, 0.03, 0.1, 0.3, 1.0\}$ & $100$ & $2$ \\
+Objective scale ladder, four rungs (Sec.~\ref{sec:scale}) & $\{0, 0.03, 0.1\}$ & $100$ & $3$ \\
+\midrule
+fp32 ladder replication (revision; Sec.~\ref{sec:precision}) & $\{0.01, 0.03, 0.1, 0.3\}$ & $5$ & $7$ \\
+prob-MSE boundary extension (revision; Sec.~\ref{sec:objective}) & $\{0.01, 0.03, 0.1\}$ & $100$ & $7$ \\
+$p{=}251$ audit extension (revision; Sec.~\ref{sec:scale}) & $\{0.01, 0.3\}$ & $100$ & $7$ \\
+FineWeb bf16 decay-deletion arm (revision; byte LM, Sec.~\ref{sec:scale}) & $\{0.03, 0.1, 0.3, 1.0, 3.0\}$ & $250$ & $3$ \\
+EoS $\eta$ sweeps (Sec.~\ref{sec:eos}) & $\lambda$ fixed; $\eta$ grid adaptive (exploratory) & --- & $3$--$6$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Objective $\times$ optimizer critical weight decay $\lambda_c$ and peak sharpness ($n=3$ seeds
+per cell unless marked, fp32, mod-add $p=97$).
+The $\lambda_c$ column mixes three estimands, distinguished by markers.
+$\dagger$: all-seeds criterion---the smallest swept $\lambda$ at which all $3$ seeds
+grok; “$\approx0$” means grokking succeeds at $\lambda=0$.
+$\ddagger$: existence-grade---for StableMax under AdamW, $2/3$ seeds grok at
+$\lambda=0$, so $\lambda_c\approx0$ marks at-least-one-seed success rather than the
+all-seeds criterion.
+$\S$: $n{=}10$ within-budget grok-fraction collapse---for prob-MSE under AdamW a
+revision arm shows the boundary is probabilistic rather than sharp: $3/10$ seeds grok
+within the $30$k budget at $\lambda=0.01$ (grok steps $8.2$k/$26.0$k/$27.7$k) versus
+$10/10$ at $\lambda\geq0.03$, so its $\lambda_c\approx0.03$ entry is shorthand for a
+within-budget grok-fraction collapse, right-censored at the budget
+(Section~\ref{sec:objective}).
+Peak sharpness $\lambda_{\max}^{\mathrm{peak}}$ is the median maximum Hessian eigenvalue
+over seeds; $2/\eta$ is the nominal Edge-of-Stability ceiling (AdamW $\eta=10^{-3}$,
+$2/\eta=2000$; Muon $\eta=10^{-2}$, $2/\eta=100$).
+Ratio $= \lambda_{\max}^{\mathrm{peak}}/(2/\eta)$.
+Logit-MSE is excluded from the sharpness arm (only CE, prob-MSE, StableMax run in the EoS sweep;
+logit-MSE $\lambda_c\approx0$ under AdamW, $\approx0$ under Muon from the cross-objective $\lambda$ sweep).
+Logit-MSE $\lambda_c$ values are from the cross-objective $\lambda$ sweep. All values are
+at the base scale ($p{=}97$, $d{=}128$); the prob-MSE $\lambda_c$ vanishes at larger scale
+(Section~\ref{sec:scale}).}
+\label{tab:objective-lambdac}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Optimizer & Objective & $\lambda_c$ & $\lambda_{\max}^{\mathrm{peak}}$ & $2/\eta$ & Ratio \\
+\midrule
+AdamW & CE (softmax)   & $\approx 0^{\dagger}$          & $19.06$ & $2000$ & $0.010$ \\
+AdamW & StableMax-CE   & $\approx 0^{\ddagger}$          & $13.28$ & $2000$ & $0.007$ \\
+AdamW & logit-MSE      & $\approx 0^{\dagger}$          & ---     & ---    & ---     \\
+AdamW & prob-MSE       & $\approx 0.03^{\S}$ (grok-fraction collapse) & $54.66$ & $2000$ & $0.027$ \\
+\midrule
+Muon  & CE (softmax)   & $\approx 0^{\dagger}$          & $19.06$ & $100$  & $0.191$ \\
+Muon  & StableMax-CE   & $\approx 0^{\dagger}$          & $12.58$ & $100$  & $0.126$ \\
+Muon  & logit-MSE      & $\approx 0^{\dagger}$ (residual delay ${\sim}10\times$ others) & --- & --- & --- \\
+Muon  & prob-MSE       & $\approx 0^{\dagger}$ (shift gone) & $0.59$ & $100$ & $0.006$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Results}
+We proceed along the precision axis (Section~\ref{sec:precision}) and the
+training-objective$\times$optimizer axis (Section~\ref{sec:objective}); delimit the
+optimizer axis with an
+SGD-momentum trainability cliff on a Boolean-degree testbed (Section~\ref{sec:cliff}); bound
+the Edge-of-Stability marker on a parity task (Section~\ref{sec:eos}); audit scale
+dependence on a four-rung ladder (Section~\ref{sec:scale}); and synthesize the regime map
+(Section~\ref{sec:synthesis}).
+
+\subsection{Precision splits the delay--$\lambda$ plane: a real slope at fp32, a bf16 rounding artifact, and an fp64 trap}
+\label{sec:precision}
+There are three precision regimes, and the only like-for-like delay--$\lambda$ slope is
+fp32 (Table~\ref{tab:precision-slopes}; Fig.~\ref{fig:numerics}).
+
+\paragraph{(i) fp32 --- a half-realized norm clock.} At fp32 every $\lambda$ cell groks and
+the delay--$\lambda$ log--log slope is $-0.46\pm0.07$, fit over all $43$ defloored fp32
+runs now on disk with each $\lambda$ level weighted equally
+(Table~\ref{tab:precision-slopes}). The nine-run population on which this arm was
+originally published gives $-0.50\pm0.09$; we carry that value through the paper as the
+headline-population estimate and report the extended fit beside it. The norm-clock prediction
+\citep[slope $\to-1$ as $\gamma_{\mathrm{eff}}=\eta\lambda$ dominates;][]{khanh2026normseparation}
+is therefore only half-realized at this scale: weight decay shortens the delay, but more
+weakly than the asymptotic law. (One fp32 seed diverges---$\|w\|=727$ at $\lambda=0$,
+$162$ at $\lambda=0.01$---so we report the median $\|w\|$; the slope uses the delay, not
+$\|w\|$, and is unaffected.) A censored-regression refit that treats the evaluation
+cadence as interval censoring on each measured delay reproduces the nine-run slope
+unchanged ($-0.50\pm0.08$; Appendix~\ref{app:censored}), so the fp32 headline is not an
+artifact of the 100-step measurement grid. A revision-stage replication ladder with seven
+fresh seeds per cell ($\lambda\in\{0.01,0.03,0.1,0.3\}$, $5$-step cadence; all $28$ runs
+grok) reproduces the per-cell delays (medians $2640/2220/1390/740$ steps against the
+archived $3200/2900/1900/900$, within seed scatter). Fits over the combined sample depend
+on the $\lambda$ span and on how the levels are weighted. Over the four ladder values
+alone ($n{=}10$ per cell) the slope is $-0.37\pm0.06$. Over all $43$ runs a per-run
+pooled fit gives $-0.41\pm0.05$, but that fit is unbalanced---$\lambda{=}1$ contributes
+three seeds where each of the four ladder values contributes ten---and equalizing the
+levels returns the $-0.46\pm0.07$ quoted above; clustering the standard error by
+$\lambda$ leaves it at $0.06$. Deleting one $\lambda$ level at a time moves the
+coefficient between $-0.37$ (without $\lambda{=}1$) and $-0.52$ (without
+$\lambda{=}0.01$). We therefore read the fp32 coefficient as ordering-grade:
+clearly negative at $-0.37$ to $-0.52$ depending on $\lambda$ range, sample, and
+weighting, steepening when the $\lambda{=}1$ cells are included, and in every population
+far from both the bf16 $0.00$ and the asymptotic $-1$
+(Appendix~\ref{app:censored}, Tables~\ref{tab:censored-slopes}
+and~\ref{tab:balanced-slopes}). One property of this population should be named: the
+$\lambda{=}1$ cells come from the $5$-step fine arm while the rest of the ladder is
+measured at cadence $100$, so the fit splices two evaluation grids against the
+matched-grid rule of Section~\ref{sec:setup}. Substituting the cadence-$100$
+$\lambda{=}1$ cells for the cadence-$5$ ones moves the slope by $0.017$ on the nine-run
+population, $0.014$ on the five-$\lambda$ population, and $0.007$ on the $43$-run
+population, so the splice is a disclosure rather than a confound.
+
+\paragraph{(ii) bf16 --- a pure-bf16 weight-decay rounding artifact, not a regime.} The bf16
+delay--$\lambda$ slope is $0.00$, but not because the clock is flat. It is flat because the
+final weight norm is $\lambda$-invariant: under softmax $\times$ AdamW the final
+$\|w\|$ is $37.03$ at $\lambda=0$ and $37.08$ at $\lambda=1.0$ (versus fp32, where it falls
+$42.6\to22.9$ across the same range). The cause is arithmetic: the decoupled weight-decay
+update term $\eta\lambda w$ falls below the local bf16 rounding threshold for many stored
+parameters, so the decay is effectively rounded away. This matters specifically for pure-bf16 parameter-update paths without fp32
+master weights, not for all AdamW implementations: an fp32-master-weight control arm
+(below) restores the fp32 clock exactly. It disqualifies the bf16 delay--$\lambda$ slope here as a measurement
+of the clock; the censored refit of Appendix~\ref{app:censored} likewise leaves the bf16
+slope at $0.00\pm0.11$. The threshold at which this rounding is guaranteed is derived in
+Proposition~\ref{prop:bf16} and confirmed by the measured weight norms.\footnote{A parallel
+fp16 arm intended to test the analogous mantissa-boundary prediction (the fp16 underflow
+threshold $\lambda^{*}=2^{-12}/\eta\approx0.24$, from the same construction as
+Proposition~\ref{prop:bf16} with fp16's 11-bit significand) was censored: fp16's narrower
+8-bit exponent overflowed on this task in $14/14$ runs before the decay boundary could be
+read. The fp16 prediction therefore remains untested rather than refuted.}
+
+\begin{mdframed}[style=propstyle]
+\begin{proposition}[bf16 weight-decay underflow threshold]
+\label{prop:bf16}
+Let $\eta$ be the learning rate and $b=8$ the number of significand bits of bfloat16
+(1~implicit $+$ 7~stored). For $w$ in the binade $[2^{k}, 2^{k+1})$ the
+unit-in-last-place is $2^{k-7}$, so the relative unit-in-last-place ranges from
+$2^{-7}$ (at the bottom of the binade, $w=2^{k}$) down to $2^{-8}$ (at the top).
+Under round-to-nearest, a stored parameter $w$ is left unchanged by the
+decoupled-decay step $w \leftarrow w(1-\eta\lambda)$ whenever the relative
+perturbation $\eta\lambda$ is below half its relative unit-in-last-place, which is at
+least $2^{-9}$ for every binade position. The decay update is therefore rounded away
+for every stored parameter, regardless of position, whenever
+\[
+  \lambda \;<\; \lambda^{*} \;=\; \frac{2^{-9}}{\eta} \;=\; \frac{2^{-9}}{10^{-3}} \;\approx\; 1.95
+\]
+(for $\eta\lambda$ between $2^{-9}$ and $2^{-8}$ the freeze is partial: parameters in
+the lower part of their binade are still unchanged while those near the top are not).
+With $\eta=10^{-3}$ every swept $\lambda \leq 1.0$ satisfies $\eta\lambda \leq 10^{-3}
+< 2^{-9} \approx 1.95\times 10^{-3}$, so the universal freeze condition holds.
+The decay is therefore guaranteed to be rounded away for every cell in the sweep: the
+final $\|w\|$ is predicted to be $\lambda$-invariant before inspecting any data. The measured value ($37.03$--$37.08$ across $\lambda\in\{0, 0.01,
+0.1, 1.0\}$) confirms this. Because $\lambda^{*}$ depends only on $b$ and $\eta$, not
+on model width or modulus, the same threshold predicts the $\lambda$-invariant
+$\|w\|\approx 58$ at the $p=251$, $d=256$ scale-up, where a nine-seed audit sharpens
+the confirmation to its strongest form: per-run training trajectories are
+$\lambda$-independent to within kernel nondeterminism (Section~\ref{sec:scale}). A real-pretraining arm (30M-parameter
+byte-level LM on FineWeb, same $\eta$) measures the freeze directly: the per-step
+fraction of decay updates that round to exactly zero is $1.0$ at every $\lambda\le1$
+and ${\approx}0.42$ at $\lambda=3$, where $\eta\lambda$ lies inside the partial-freeze
+band $(2^{-9},2^{-8})$---confirming both the universal-freeze and the partial-freeze
+clauses on real data (Section~\ref{sec:scale}). This is
+a sufficient condition: the gradient term in the same accumulation can mask the
+decay further, so the true onset $\lambda > \lambda^{*}$ is conservative. It applies
+only to pure-bf16/no-fp32-master paths.
+\end{proposition}
+\end{mdframed}
+
+\paragraph{The fp32-master-weight control.} The confinement to no-master paths is
+demonstrated, not merely predicted. We rerun the bf16 ladder with the standard
+mixed-precision recipe: forward and backward passes in bf16, while the optimizer---and
+its decoupled decay---acts on an fp32 master copy that is re-cast into the compute model
+after every step. In the fp32 accumulator the decay update sits far above the
+round-to-nearest threshold, so the rounding condition of Proposition~\ref{prop:bf16}
+never engages. The clock returns in full: across the same ladder
+($\lambda\in\{0,0.01,0.1,1.0\}$, three seeds) the final weight norm becomes
+$\lambda$-responsive (medians $41.4/40.9/33.1/22.9$), the grok step responds (medians
+$3300/3400/1900/600$), and the delay--$\lambda$ slope is $-0.46\pm0.10$, statistically indistinguishable from
+the fp32 slope refit with the identical grid and procedure ($-0.48\pm0.09$ on
+$\lambda\in\{0.01,0.1,1.0\}$; the nine-run defloored fit that adds the fine-arm
+$\lambda{=}1$ cells instead is
+$-0.50\pm0.09$)---where the pure-bf16 path gives $-0.00\pm0.12$
+(Table~\ref{tab:precision-slopes}). Production mixed-precision stacks that keep fp32
+master weights therefore inherit the fp32 clock; the artifact is a property of the
+no-master update path alone.
+
+\paragraph{(iii) fp64 --- a low-$\lambda$ trap, not a steeper slope.} At fp64 the
+low-weight-decay runs fail to grok at all ($0/3$ at $\lambda=0$, $1/3$ at $\lambda=0.01$),
+so fp64 has no comparable slope: full precision traps the low-weight-decay run
+rather than steepening its clock. An ordinary-least-squares fit can only use the $7/12$
+runs that grok, and excluding the failures biases the coefficient toward zero: a
+censored maximum-likelihood refit that re-enters the never-grokked runs as
+right-censored at the 30k-step budget moves the fp64 coefficient from $-0.87\pm0.11$
+to $-1.00\pm0.09$ (Appendix~\ref{app:censored}). We report both values side by side;
+since the censored fit only deepens the incomparability, we treat neither as a clock
+measurement. The uncensored fit is also structurally fragile: the single grokking
+$\lambda=0.01$ run carries hat leverage $0.625$, having grokked at step $26{,}700$ of the
+$30{,}000$-step budget, and excluding it moves the ordinary-least-squares slope from
+$-0.87$ to $-0.70$. That is one more reason the arm is not read as a slope. We therefore do not report a monotone
+three-precision slope law.
+
+\paragraph{Mechanism (two local counterexamples to the numerical account; one mechanism separation).} Two predictions of the
+Softmax-Collapse account fail on our testbed. First, Muon shows the highest
+gradient--NLM alignment (cosine $0.967$--$0.994$, the putative “stall” signature;
+characterized fully in Section~\ref{sec:objective}) yet groks
+at delay $\approx1$; the signature that is supposed to mark the wasted plateau coincides with
+no plateau at all. Second, fp64 “repair” at $\lambda=0$ drives the softmax saturation rate
+to $1.0$ with $0/3$ grokking: repairing the numerics does not shorten the delay, it
+prevents grokking entirely. Finally, at $\lambda=0$, StableMax repair does not reproduce
+Muon's near-zero delay, which separates numerics-repair from orthogonalization-acceleration as
+distinct mechanisms. These are local counterexamples---they show the stall signature is neither
+necessary nor sufficient for the delay here, not that softmax collapse never operates.
+
+\begin{table}[htbp]
+\centering
+\caption{Hyperparameter summary for the main sweep. Values marked ($\dagger$) are sourced
+from code defaults and do not appear in the text above. NS~iter = Newton-Schulz iteration
+count (Muon only). The precision arm varies dtype across all three values listed; all
+other sweeps use fp32.}
+\label{tab:hyperparams}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Hyperparameter & AdamW & Muon \\
+\midrule
+Learning rate $\eta$    & $10^{-3}$              & $10^{-2}$              \\
+$\beta_1$               & $0.9$\,($\dagger$)     & $0.95$\,($\dagger$)    \\
+$\beta_2$               & $0.999$\,($\dagger$)   & ---                    \\
+$\varepsilon$           & $10^{-8}$\,($\dagger$) & ---                    \\
+NS iter                 & ---                    & $5$\,($\dagger$)       \\
+Weight decay $\lambda$  & \multicolumn{2}{c}{$\{0,\,0.01,\,0.03,\,0.1,\,0.3,\,1.0\}$} \\
+Total steps             & \multicolumn{2}{c}{$30{,}000$} \\
+Precision (obj./opt.\ sweeps) & \multicolumn{2}{c}{fp32} \\
+Precision arm dtypes    & \multicolumn{2}{c}{fp32, fp64, bf16} \\
+bf16 cast mode          & \multicolumn{2}{c}{full-model cast; no fp32 master weights} \\
+master-weight control   & \multicolumn{2}{c}{bf16 compute $+$ fp32 master copy (re-cast per step)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\linewidth]{B_metaslope.pdf}
+\caption{Single forest of published and within-work grokking delay--weight-decay
+log--log exponents, with intervals where computed; the dashed vertical line marks the
+theoretical $-1$. Grey points are prior studies (Omnigrok asserted; Xu dual/tri, Verma,
+and Truong/Khanh derived from reported endpoints); blue is this work's fp32 balanced fit
+($-0.46$, $n{=}43$) and green is the bf16 null ($+0.00$, rounding artifact). The shaded
+band is the realised $[-1,-0.35]$ scatter. Balanced-fit intervals, censored-refit
+variants, and the within- vs.\ between-study uncertainty decomposition are in
+Tables~\ref{tab:precision-slopes}, \ref{tab:censored-slopes}, \ref{tab:meta-slope},
+\ref{tab:balanced-slopes}, and~\ref{tab:metaslope-ci} and
+Appendix~\ref{app:metaslope-uncertainty}---they are not extra panels of this figure.}
+\label{fig:meta-slope}
+\end{figure}
+
+\paragraph{Case study: pure-bf16 updates round away weight decay.}
+\label{sec:bf16case}
+The clearest evidence for this full-bf16/no-master-weight artifact is the final weight norm.
+Under softmax $\times$ AdamW at bf16, the total weight norm $\|w\|_2$ is
+$\lambda$-invariant across the full sweep: the median is $37.03$ at $\lambda=0$,
+$37.08$ at $\lambda=0.01$, $37.03$ at $\lambda=0.1$, and $37.08$ at $\lambda=1.0$
+(seeds 0--2; per-cell result logs).
+At fp32 the same quantity decreases monotonically: $42.60$ at $\lambda=0$,
+$40.05$ at $\lambda=0.01$, $32.40$ at $\lambda=0.1$, $22.87$ at $\lambda=1.0$
+(medians; one seed diverges at low $\lambda$, reaching $\|w\|=727$ at $\lambda=0$
+and $162$ at $\lambda=0.01$, confirming that the low-weight-decay run is
+unstable at full precision).
+The cause is arithmetic in this implementation path: at $\eta=10^{-3}$ and $\lambda=1$,
+the elementwise decoupled-decay update $\eta\lambda w_i$ is often below the local bf16
+unit-in-last-place for the stored parameter $w_i$, so the pure-bf16 update rounds the decay
+away rather than accumulating it in fp32 master weights.
+This is an implementation-path diagnosis, not a claim about mixed-precision AdamW with fp32 masters.  Fig.~\ref{fig:bf16case}(a)
+shows the contrast: the bf16 curve is flat across $\lambda$ while the fp32 curve
+falls by $\approx46\%$ from $\lambda=0$ to $\lambda=1$.
+The mechanism is made directly visible in Fig.~\ref{fig:bf16case}(b), which tracks the
+weight norm over training at the most aggressive setting $\lambda=1$: starting from a
+common initialization $\|w\|=28.4$, the bf16 norm rises past initialization (median
+$37.08$) because the decay update is rounded away and only the optimizer's growth term acts,
+whereas at fp32 the same decay accumulates and the norm decays below initialization
+(median $22.87$). The two precisions thus move in opposite directions from an identical start,
+which is the signature of the decay update --- not the gradient signal --- being lost to rounding.
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=\linewidth]{B_numerics.pdf}
+\caption{Precision response and mechanism controls for the delay--$\lambda$ relation
+(Section~\ref{sec:precision}). (a)~Precision response: per-seed AdamW--softmax delays
+fall with $\lambda$ in fp32, remain flat in pure bf16, and are censored in the fp64
+low-$\lambda$ trap. (b)~Slope intervals from the censored and balanced refits show a
+negative fp32 slope and a bf16 slope indistinguishable from zero; fp64 is a boundary,
+not a comparable slope. (c)~NLM falsifier: at $\lambda=0$, Muon reaches peak
+NLM--gradient cosine $0.967$--$0.994$ yet groks at the evaluation floor, so high
+alignment does not predict a delayed transition. (d)~Scale control at matched
+$\lambda=0.01$ compares the base $p=97$ runs with the measured $p=251$ audit, bounding
+rather than asserting scale invariance.}
+\label{fig:numerics}
+\end{figure*}
+
+\subsection{The training objective reparameterizes $\lambda_c$ --- but only under AdamW}
+\label{sec:objective}
+Under AdamW, probability-space MSE (prob-MSE) has a finite weight-decay boundary, which
+an $n{=}10$ seed extension resolves as a collapse of grokking probability rather than a
+hard threshold: at $\lambda=0.01$, $3/10$ seeds grok within the $30$k-step budget (grok
+steps $8{,}200$/$26{,}000$/$27{,}700$---the original arm was $0/3$, and two of the three
+successes land in the last $15\%$ of the budget), versus $10/10$ at
+$\lambda\in\{0.03,0.1\}$. At $n{=}10$ the contrast is significant on its own terms
+(Fisher exact, two-sided $p=0.0031$ against either comparison level), where the original
+$0/3$ versus $3/3$ arm gave only $p=0.10$ and could not have separated a boundary from
+seed noise. The remaining $\lambda=0.01$ runs are right-censored at the
+budget, so a longer budget could soften the boundary further; throughout the paper
+$\lambda_c\approx0.03$ is shorthand for this within-budget grok-fraction collapse, not
+for a sharp critical value. No $\lambda$ between $0.01$ and $0.03$ was run, so the
+boundary is localized only to that three-fold multiplicative gap and its position within
+the gap is not measured. Cross-entropy, StableMax, and logit-space MSE (logit-MSE)
+all grok at $\lambda=0$ ($\lambda_c\approx0$). The shift is therefore within the MSE family
+(probability-space versus logit-space parameterization), not an MSE-class versus CE-class
+law \citep{huibelkin2021square} (Table~\ref{tab:objective-lambdac};
+Fig.~\ref{fig:objective}).\footnote{A cross-cell probing whether this fp32 prob-MSE
+$\lambda_c\approx0.03$ survives bf16 was inconclusive: under bf16, prob-MSE did not grok at
+any tested $\lambda$ ($0/15$ runs across $\lambda\in\{0,0.01,0.03,0.1,1\}$, 3 seeds each).
+This is consistent with the bf16-rounding account of Section~\ref{sec:precision} but not
+diagnostic of it, since it cannot separate “the $\lambda_c$ mechanism vanished under bf16”
+from “bf16 breaks prob-MSE training entirely”; we report it as an inconclusive cross-cell.}
+
+Under Muon the objective-$\lambda_c$ gradient is absent. Muon
+groks every objective near-instantly: where the fine-cadence ($5$-step) arm re-measures
+these cells (the softmax and StableMax heads), the delay ratio is $1.5$--$1.75$, and
+those are the primary numbers; logit-MSE retains a residual delay ${\sim}10\times$ the
+others; the coarse $100$-step grid floors all of these at $1.0$, which is the value
+plotted in Fig.~\ref{fig:objective}(b). (Three “delay ratio $\approx1$ floor”
+conventions coexist in this paper because the floor is set by the evaluation cadence:
+the coarse $100$-step arms floor the ratio at $\approx1$, the $50$-step dense ladder of
+Fig.~\ref{fig:wdcollapse} floors it at $\approx2$, and the $5$-step fine arm resolves
+$1.5$--$1.75$; wherever a fine-cadence value exists it is the primary number, and the
+coarser readings are cadence-set bounds, not physical delays.) We therefore read this as AdamW-has-a-shift / Muon-has-no-clock: there is no objective-$\lambda_c$
+gradient under Muon to be shifted, so Muon collapses the clock
+\citep{nguyen2026spectralflattening} rather than re-shaping it---weaker, and more
+accurate, than “Muon erases the shift.” The
+existence of a cross-entropy $\lambda_c$ is prior art \citep{verma2026weightdecay};
+we claim only the cross-objective shift under AdamW and the absence of any Muon
+analogue. Both halves are revisited at scale in Section~\ref{sec:scale}: the prob-MSE
+$\lambda_c$ vanishes from $p{=}251$ up, while the Muon no-clock regime persists at
+every rung.
+
+\paragraph{The Muon flatness is not a step-size confound.}
+Because Muon runs at $\eta=10^{-2}$ and AdamW at $\eta=10^{-3}$, Muon's near-instant
+grokking could in principle be a $10\times$ effective-step-size effect rather than an
+optimizer-family property. We test this directly by crossing the learning rate: both
+optimizers are run at $\eta\in\{10^{-3},3\times10^{-3},10^{-2}\}$ across the weight-decay
+ladder $\lambda\in\{0,0.01,0.1,1\}$ (softmax cross-entropy, fp32, 3 seeds; $69/72$ cells
+converged, $3$ degenerate, none diverged; Fig.~\ref{fig:lrconfound}). A step-size account
+predicts AdamW's delay--$\lambda$ slope should flatten toward Muon's as $\eta$ rises. It
+does not: AdamW's raw grok-step-vs-$\lambda$ slope (a linear fit in steps per unit
+$\lambda$---a different object from the log--log defloored exponents quoted
+elsewhere) is $-3469$ at $\eta=10^{-3}$, $-12183$ at
+$3\times10^{-3}$, and $-12263$ at $10^{-2}$---the clock persists, and if anything steepens,
+at Muon's step size, with the median grok step still falling from $13250$ at $\lambda=0$ to
+$533$ at $\lambda=1$. Muon, run at AdamW's $\eta=10^{-3}$, stays flat across the whole
+ladder (grok step $533\to433$, linear slope $-94$; at this reduced $\eta$ Muon's
+grok step sits above its usual $100$--$200$ floor). The optimizer difference is therefore not a
+step-size artifact: AdamW keeps its weight-decay clock at Muon's step size, and Muon has no
+clock to keep at AdamW's.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.80\linewidth]{B_case.pdf}
+\caption{Pure-bf16/no-master-weight updates round away weight decay
+(Section~\ref{sec:bf16case}). (a)~Bf16 rounding: final total weight norm is flat across
+$\lambda$ in pure bf16 while fp32 norms fall as decay increases. (b)~Master-weight rescue:
+maintaining fp32 master weights restores the monotone norm response under bf16
+compute. (c)~Effective decay measured in a 30-run FineWeb pretraining audit: the
+representable fraction is $0$ for pure bf16 through $\lambda=1$ and $\approx0.58$ at
+$\lambda=3$, versus $1$ for the fp32-master arm at every tested $\lambda$; points are
+three seeds and lines connect medians. (d)~Seed outcomes at $\lambda=1$ show the
+three-arm final-norm separation run by run, so the rescue is not a median or seed-noise
+artifact.}
+\label{fig:bf16case}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{B_objective.pdf}
+\caption{Objective dependence of the grokking clock in fp32
+(Section~\ref{sec:objective}). (a)~AdamW objectives: median delay ratio versus
+$\lambda$ separates prob-MSE from CE, StableMax, and logit-MSE. (b)~Seed intervals at
+$\lambda=0$ show that the objective spread is not a median artifact. (c)~The
+probability-MSE boundary is the smallest tested $\lambda$ at which the median delay is
+finite; it is a grokking-probability boundary rather than a universal sharp threshold.
+(d)~Muon invariance: objective-specific delay curves collapse toward the evaluation floor,
+with the documented residual logit-MSE delay retained rather than hidden.}
+\label{fig:objective}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Precision $\times$ weight-decay slope summary (softmax CE $\times$ AdamW, $n=3$ seeds per cell).
+Defloored log--log delay--$\lambda$ slopes are fit excluding $\lambda=0$ cells that fail to grok.
+Weight norms $\|w\|_2$ are medians over seeds at $\lambda=0$ and $\lambda=1$; the fp64 value is
+omitted because grokking fails at $\lambda=0$ ($0/3$ seeds) and only $1/3$ seed groks at $\lambda=0.01$.
+The fp64 slope ($-0.87$) is fit on the $7/12$ grokking cells only and is not a like-for-like
+clock measurement (see the Status column).
+Grok rate is the fraction of cells (across all $\lambda\in\{0,0.01,0.1,1.0\}$, 3 seeds each)
+that reach test accuracy $\geq0.95$ within 30k steps.
+A five-$\lambda$ hardening refit ($\lambda\in\{0.01,0.03,0.1,0.3,1.0\}$, 3 seeds each)
+reproduces the fp32 and bf16 slopes within error ($-0.49\pm0.08$ and $-0.00\pm0.10$).
+The fp32 row is the exception to the $n=3$ scope: it is the balanced (level-means) fit
+over all $43$ defloored fp32 runs, which weights each $\lambda$ level equally rather
+than in proportion to its seed count. Its $\pm0.07$ is therefore the standard error of a
+five-point regression on level means and carries three residual degrees of freedom, not
+the precision of $43$ independent observations; the corresponding $95\%$ interval is
+$[-0.67,-0.24]$, which excludes the theoretical $-1$ at $p=0.0039$. The nine-run headline population on which this arm
+was first published gives $-0.50\pm0.09$, and the per-run pooled fit over the same $43$
+runs gives $-0.41\pm0.05$; deleting the seed-imbalanced $\lambda{=}1$ level leaves four
+ten-seed levels and makes the pooled and balanced fits coincide exactly at $-0.37$, so
+the gap between them is the design imbalance rather than a difference of estimator
+(Section~\ref{sec:precision};
+Appendix~\ref{app:censored}, Table~\ref{tab:balanced-slopes}). The fp32 and
+master-weight rows therefore rest on different populations and their agreement to two
+decimals here is a coincidence; the like-for-like comparison, on the identical
+three-$\lambda$ grid and procedure, is $-0.48\pm0.09$ against $-0.46\pm0.10$
+(Section~\ref{sec:precision}).
+Appendix~\ref{app:censored} reports censored-regression refits (eval-cadence interval
+censoring; budget right-censoring) for every slope here; no fully-grokking arm moves by
+more than $0.01$, and the fp64 coefficient steepens to $-1.00\pm0.09$ once its
+never-grokked runs are re-entered as right-censored.}
+\label{tab:precision-slopes}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Precision & Defloored slope $\pm$ SE & $\|w\|_2$ at $\lambda{=}0$ & $\|w\|_2$ at $\lambda{=}1$ & Grok rate & Status \\
+\midrule
+fp32 & $-0.46 \pm 0.07$ ($n{=}43$, $\mathrm{df}{=}3$) & $42.60$ & $22.87$ & $12/12$ & half-realized norm clock \\
+bf16 & $\phantom{-}0.00 \pm 0.12$ & $37.03$ & $37.08$ & $12/12$ & artifact (pure-bf16/no-master path) \\
+bf16 $+$ fp32 master & $-0.46 \pm 0.10$ & $41.44$ & $22.92$ & $12/12$ & clock restored (control arm) \\
+fp64 & $-0.87 \pm 0.11$ & --- & --- & $7/12$ & low-$\lambda$ trap (not a slope) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{A continuous weight-decay sweep confirms the AdamW/Muon split.}
+The objective sweep above varies $\lambda$ on a coarse grid; a denser eight-point
+weight-decay ladder ($\lambda\in\{0,0.001,0.003,0.01,0.03,0.1,0.3,1\}$, softmax
+cross-entropy, fp32, 3 seeds) traces the same picture at finer resolution
+(Fig.~\ref{fig:wdcollapse}). Under AdamW the median delay ratio falls monotonically
+from $34.5$ at $\lambda=0$ to $5.0$ at $\lambda=1$---weight decay shortens the clock,
+consistent with the norm-separation account at fp32. Under Muon the delay ratio is
+already at its floor at $\lambda=0$ and stays flat across the entire
+ladder: there is no clock left for weight decay to shorten. (The floor reads
+$\approx2$ on this dense ladder versus the coarse $100$-step evaluation floor of
+$\approx1$ in Fig.~\ref{fig:objective}; the difference is the eval cadence, not
+the underlying delay.) Every run groks (minimum
+final test accuracy $0.998$), so the Muon flatness is a genuine collapse of the delay,
+not a failure to generalize.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{B_lrconfound.pdf}
+\caption{Learning-rate audit of the AdamW/Muon split (softmax cross-entropy,
+mod-add $p=97$, fp32, three seeds). (a)~Convergence rates by optimizer and learning
+rate show $69/72$ successful files, so later contrasts are not silently
+survivorship-filtered. (b)~Matched-rate contrast: across all three tested step sizes,
+AdamW retains a delay--$\lambda$ response while Muon remains near the floor.
+(c)~Rate transplant compares AdamW at $\eta=10^{-2}$ with Muon at $\eta=10^{-3}$;
+the optimizer ordering survives the swapped rates. (d)~Native-rate boundary compares
+AdamW at $10^{-3}$ with Muon at $10^{-2}$ across the $\lambda$ ladder. Together the
+panels rule out a simple effective-step-size explanation.}
+\label{fig:lrconfound}
+\end{figure}
+
+\subsection{The optimizer-family floor: SGD-momentum has a width $\times$ learning-rate trainability cliff that Muon lacks}
+\label{sec:cliff}
+Plain SGD with momentum (SGDM) exposes a different
+boundary that bears on the regime map: a sharp trainability cliff in the
+(hidden-width $\times$ learning-rate) plane. We map it on a Boolean-degree testbed
+distinct from the mod-add task of the rest of this paper---a length-$16$, degree-$4$
+parity-style regression whose target is either a single degree-$3$ monomial or a nested
+degree-staircase---because that task family makes the cliff cleanly visible; we therefore
+report this arm as an optimizer-family boundary, not a mod-add grokking-clock
+measurement.
+
+On the single-degree target SGDM is trainable only in a small corner of the plane
+(large width, small learning rate): the critical width (smallest width at which at least
+$3/5$ seeds fit, $\mathrm{corr}\geq0.6$) is $256$ for every learning rate
+$\leq0.03$ and the task is untrainable at any tested width once the learning rate reaches
+$0.3$ (Fig.~\ref{fig:cliff}a,c). The success surface is a sharp edge rather than a smooth
+ramp---at $\eta=0.01$ it moves from $0/5$ to $5/5$ seeds between adjacent widths, and the
+remaining low-rate columns cross the same edge within one intermediate cell. The
+criterion is not what places the edge: scoring the identical grid at a stricter
+$4/5$-seed rule returns the same critical width at every learning rate
+$\leq0.03$ on both targets. Replacing
+the single-degree target with the nested degree-staircase shifts the cliff edge roughly
+eightfold toward lower width: SGDM now fits down to width $32$ across the whole low-rate
+column (Fig.~\ref{fig:cliff}b,c). The cliff is specific to SGDM: at the informative
+low-rate column ($\eta=0.03$) Muon trains the single-degree target at every width
+($3/3$ from width $32$ upward), so the SGDM failure is optimizer-specific rather than a width/capacity ceiling for this task. The cliff is thus an
+optimizer-family property, and a companion manuscript reports the same floor as an
+optimizer-family bound; target structure modulates where the floor sits rather than
+removing it. (Per-cell
+$n=5$ for SGDM and $n=3$ for the Muon control; intermediate success rates are
+binomial-noisy, but the $0\%/100\%$ backbone and the $\sim$\,$8\times$ edge shift are the
+load-bearing features.)
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{B_wdcollapse.pdf}
+\caption{Continuous weight-decay audit of the fp32 modular-addition clock
+(three seeds per $\lambda$). (a)~Per-seed decay sweep: AdamW's median delay ratio falls
+from $34.5$ to $5.0$, whereas Muon remains near $2$; all 48 runs reach test accuracy
+$\geq0.998$. (b)~Censoring compares OLS, interval-MLE, and full-MLE estimates for the
+fp32 headline population. (c)~Time decomposition separates $T_{\mathrm{mem}}$ from
+$T_{\mathrm{grok}}$ and shows that weight decay primarily moves generalization time.
+(d)~Level-means sensitivity contrasts pooled and balanced fits on the same four-level
+population, exposing the effect of design imbalance.}
+\label{fig:wdcollapse}
+\end{figure}
+
+\subsection{The Edge-of-Stability marker is loss-dependent in this testbed}
+\label{sec:eos}
+A further axis of the clock is the optimization Edge-of-Stability threshold. The minimal
+$2/\eta$ law \citep{cohen2021eos} extrapolates only in the small-$\eta$ corner: for MSE at
+$\eta=2\times10^{-3}$ the sharpness residence at $2/\eta$ is $0.99$, but the
+self-stabilization \citep{damian2023selfstab} picture breaks at large $\eta$ (divergence in $6/6$ runs at
+$\eta=0.05$). In this testbed the marker is loss-dependent---cross-entropy remains
+finite while MSE loses a finite sharpness readout at large step size---so this hand, too, is regime-bounded
+(Fig.~\ref{fig:eos}). It is conceptually distinct from the floating-point edge of
+Section~\ref{sec:precision}.
+Targeted neighbour audits preserve the boundary without promoting it to a universal
+EoS law. The earlier seed-6 check at $\eta\in\{0.025,0.05\}$ found CE finite while
+MSE at $\eta=0.05$ again entered the NaN/divergent regime; the isolated 36-cell audit
+around $\eta\in\{0.012,0.075,0.1\}$ found CE finite in all 18 cells while the
+high-rate MSE arms produced non-adjudicable/non-finite trajectories. An additional 24-cell
+bridge at $\eta\in\{0.025,0.05\}$ sharpened the boundary: CE was finite in 12/12
+cells, MSE was non-finite in 3/6 cells at $\eta=0.025$ and 6/6 cells at $\eta=0.05$
+(Fig.~\ref{fig:eos-bridge}).
+\emph{Testbed note:} the 36-cell and 24-cell neighbour sweeps (and the 84-cell dense EoS sweep of Fig.~\ref{fig:eos-dense}) were run on a parity classification task
+($512$ samples, vocabulary $8$, $k=3$, sequence length $16$), not the mod-add $p=97$ testbed of
+the main sweep; the initial 18-cell sharpness arm is on
+mod-add. The loss-dependence pattern (CE finite, MSE diverges) holds in both tasks, but
+the quantitative boundary ($\eta^*$) should be understood as parity-task-specific for the
+neighbour sweeps.
+
+\paragraph{On objective-dependent sharpness (negative control).} Because the founding EoS
+work already shows that the sharpness trajectory differs between cross-entropy and MSE in
+generic full-batch GD \citep{cohen2021eos}, and because adaptive optimizers equilibrate
+well below $2/\eta$ on the raw Hessian (the relevant threshold is on the
+preconditioned Hessian \citep{cohen2022adaptiveeos}), we also probed whether the training
+objective shifts the loss-Hessian sharpness $\lambda_{\max}(\nabla^2 L)$ at the
+grokking transition on our testbed, and whether Muon homogenizes it across objectives. It
+does not: the cross-objective sharpness spread is, if anything, larger under Muon than
+under AdamW, and MSE is the sharpest objective under AdamW but the flattest under Muon (the
+ordering is optimizer-dependent, not homogenized; Fig.~\ref{fig:objsharp}). Under AdamW the raw $\lambda_{\max}$
+sits far below $2/\eta$, as expected for an adaptive method \citep{cohen2022adaptiveeos}.
+We therefore report this probe as a clean negative and make no Muon-flattening claim; the
+objective-clock result of Section~\ref{sec:objective} stands independently of it.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{B_cliff.pdf}
+\caption{SGDM trainability cliff on the Boolean degree-regression testbed; success means
+final fit correlation $\geq0.6$. (a)~SGDM cliff: the five-seed width--learning-rate
+success map for the single-degree target. (b)~Criterion robustness: critical width under
+fit thresholds $0.8$ and $0.6$ agrees throughout the informative low-rate range.
+(c)~Target shift: the nested staircase moves the SGDM boundary toward smaller widths.
+(d)~Optimizer control from measured runs at $\eta\in\{0.03,0.3\}$: SGDM uses five
+seeds per cell and AdamW/Muon use three. Muon succeeds $3/3$ at every tested width for
+$\eta=0.03$, while AdamW shows a different non-monotone, non-cliff pattern at this
+off-native rate; no synthetic constant control lines are used.}
+\label{fig:cliff}
+\end{figure}
+
+Two diagnostic views are retained for auditability. Figure~\ref{fig:eos_traj}
+shows the raw trajectory-level Edge-of-Stability runs behind the summarized
+panel, and Fig.~\ref{fig:eos_sharpen} isolates the large-$\eta$ sharpening
+failure that makes the $2/\eta$ guarantee loss-dependent rather than universal.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{B_eos.pdf}
+\caption{Four local Edge-of-Stability diagnostics (Section~\ref{sec:eos}).
+(a)~Sharpness trajectories compare CE and MSE at the base rate, with the measured
+large-rate overlay and $2/\eta$ references. (b)~Peak ratio $\lambda_{\max}/(2/\eta)$
+across optimizer--objective cells remains below the nominal clamp. (c)~The
+optimizer-objective split shows per-run ratios rather than only cell medians.
+(d)~Learning-rate sensitivity from the 84-cell dense sweep reports finite-readout rate:
+CE stays finite while MSE leaves the stable region. This is a bounded loss-dependent
+regime, not a universal EoS law.}
+\label{fig:eos}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{B_eos_traj.pdf}
+\caption{Raw $\lambda_{\max}$ trajectories behind Fig.~\ref{fig:eos}, one panel per learning rate $\eta$ (base subset: $k{=}3$, $L{=}2$, temp$=1.0$); blue is CE, red is MSE, and the dashed line is that panel's $2/\eta$.
+(a)~$\eta{=}0.002$ ($2/\eta{=}1000$): MSE oscillates near the threshold; CE overshoots it, with $\lambda_{\max}$ peaking above $2000$.
+(b)~$\eta{=}0.005$ ($2/\eta{=}400$): MSE stays near the line; CE spikes well above it and later collapses.
+(c)~$\eta{=}0.012$ ($2/\eta{=}167$): MSE remains above the line; CE later drops toward zero.
+(d)~$\eta{=}0.025$ ($2/\eta{=}80$): MSE flattens after an early spike; CE tracks the line then collapses.
+(e)~$\eta{=}0.05$ ($2/\eta{=}40$): MSE is non-finite (in-panel annotation); CE is volatile, including negative $\lambda_{\max}$, then collapses.
+CE does not approach $2/\eta$ from below even at the smallest $\eta$; the nominal line is not a universal clamp.}
+\label{fig:eos_traj}
+\end{figure}
+
+\subsection{Larger scales: a precision audit at $p=251$ and a four-rung objective $\times$ optimizer ladder}
+\label{sec:scale}
+
+Re-running the precision $\times$ weight-decay factorial at a larger modulus and width
+($p=251$, $d_{\mathrm{model}}=256$) reproduces both halves of the precision result
+(Fig.~\ref{fig:bscale}). At fp32 the grokking delay falls monotonically with weight decay
+($3200\to300$ steps as $\lambda$ goes $0\to1$) and the final weight norm contracts
+($69\to36.5$) --- the like-for-like clock. At bf16 the grok step is flat at $850$ and the
+final weight norm is $\lambda$-invariant ($\approx 58.0$ across every $\lambda$): the
+decoupled decay term is still rounded away, so the apparent weight-decay independence is the
+same arithmetic artifact at the larger scale, not a regime.
+
+A revision-stage audit deepens both halves at this scale with seven fresh seeds per
+dtype at $\lambda\in\{0.01,0.3\}$ ($n{=}9$ per cell after pooling with the two archived
+seeds). At fp32 the $\lambda$-contrast acquires error mass: the median grok step is
+$1200$ at $\lambda{=}0.01$ versus $500$ at $\lambda{=}0.3$, a $2.40\times$ contrast at
+$n{=}9$. At bf16 the same nine seeds return per-seed grok steps that are identical
+across the two $\lambda$ cells---the same nine values in both---and the identity runs
+deeper than the step readout: entire per-run evaluation trajectories are identical
+between runs at different $\lambda$. The comparison is made field by field over the
+logged trajectory rather than over raw file bytes, because every run log carries a
+header record recording its own configuration (including $\lambda$), so two runs at
+different $\lambda$ are never byte-identical as files however identical their
+trajectories. Under that criterion: in the archived grid, the seed-$0$ logs at
+$\lambda\in\{0,0.03,0.1,1\}$ are identical to one another, as is its
+$\{0.01,0.3\}$ pair, and the seed-$1$ logs agree across five of six $\lambda$; in the
+new seeds, four of seven $\lambda\,{=}\,0.01$-versus-$0.3$ pairs agree in every logged
+field, and the residual differences in the other three pairs are confined to test-side
+probe fields at $\leq2.3\%$ relative (the largest is $2.229\%$ on the
+gradient/norm alignment probe), with the training track agreeing to $\leq0.004\%$
+relative: the weight-norm fields \texttt{wn\_total}, \texttt{wn\_hidden}, and
+\texttt{wn\_embed} differ in the last recorded digit in three of the seven revision
+seeds, which is the size of kernel nondeterminism rather than of a weight-decay effect. Because
+the identical archived clusters span $\lambda=0$ to $\lambda=1$ while the small
+discrepancies arise between neighbouring $\lambda$, the divergence tracks run-to-run
+kernel nondeterminism, not $\lambda$. Trajectories that coincide at different $\lambda$ to
+within that floor are the strongest
+available form of Proposition~\ref{prop:bf16}: below $\lambda^{*}$ the decoupled decay
+update does not merely shrink, it rounds to exactly zero, so the training trajectory is
+$\lambda$-independent up to the reproducibility limit of the hardware.
+
+\paragraph{Real-pretraining demonstration of the $\lambda^{*}$ threshold.}
+The rounding mechanism of Proposition~\ref{prop:bf16} is a statement about any
+elementwise decoupled-decay update executed in bf16, not about modular arithmetic, so a
+revision-stage arm tests it where the practical warning lives: byte-level language-model
+pretraining on FineWeb. A 30M-parameter decoder LM ($29{,}999{,}360$ parameters, byte
+vocabulary $256$, context $256$) is trained for $0.35$B tokens ($21{,}363$ steps) with
+AdamW at the same $\eta=10^{-3}$, the decay applied as a separate elementwise
+$w\leftarrow w(1-\eta\lambda)$ step in the parameter dtype, in two arms---a full-model
+bf16 cast and a bf16-compute/fp32-master control---across
+$\lambda\in\{0.03,0.1,0.3,1,3\}$, three seeds per cell ($30$ runs), a ladder chosen to
+straddle $\lambda^{*}=2^{-9}/\eta\approx1.95$. Each run logs the per-step fraction of
+decay updates that round to exactly zero. The measured flip sits where the proposition
+puts it: in the pure-bf16 arm the zero-decay fraction is $1.0$---every decay update of
+every parameter rounds away, at every logged step of all twelve runs---for every
+$\lambda\le1$, and falls to ${\approx}0.42$ at $\lambda=3$ (per-seed run means
+$0.419$--$0.428$), while the fp32-master arm rounds away nothing at any $\lambda$
+(fraction $0.000$). The $\lambda=3$ value instantiates the proposition's partial-freeze
+clause rather than contradicting it: $\eta\lambda=3\times10^{-3}$ lies inside
+$(2^{-9},2^{-8})$, where parameters in the lower part of their binade freeze while those
+near the top do not; full application is predicted only for
+$\lambda>2^{-8}/\eta\approx3.9$. The norms follow. Pure-bf16 runs at $\lambda\le1$
+collapse onto a single no-decay trajectory per seed (hidden-layer norm growing
+$109\to534$--$552$; per-seed final-validation-loss spread across the four $\lambda$ at
+most $0.025$ nats/byte, against a $0.125$ cross-seed spread; the trajectories are
+statistically indistinguishable but not exactly identical, the same kernel-nondeterminism
+residue seen in the $p{=}251$ audit), while the master arm bends with $\lambda$: the
+final hidden-norm ratio (pure over master) rises $0.99\to1.40\to2.25\to3.58$ across
+$\lambda=0.03\to1$ and returns to $1.10$ at $\lambda=3$, where bf16 decay re-engages.
+The validation-loss consequence at this budget is two-sided, and we report it as
+measured: at $\lambda\in\{0.03,0.1\}$ the silent deletion is invisible in validation
+loss (median pure$-$master differences $-0.007$ and $-0.004$ nats/byte, within seed
+scatter), while at $\lambda\ge0.3$ the two stacks produce materially different models
+(median differences $-0.027$, $-0.148$, and $-0.534$ nats/byte at
+$\lambda=0.3,1,3$)---the decay-deleted path scoring better here because these $\lambda$
+over-regularize a $0.35$B-token run. The direction of the loss effect is therefore
+budget- and $\lambda$-specific; what the arm establishes is the mechanism: on real
+data, at practically relevant $\lambda$, the no-master bf16 path silently deletes
+$100\%$ of the decay it was asked to apply, and an fp32 master restores all of it,
+exactly as the scoped warning of Section~\ref{sec:precision} states.
+
+\begin{figure}[!htbp]
+\centering
+\figtikz[\linewidth]{B_eos_sharpen}
+\caption{Progressive-sharpening rate (max $d\lambda_{\max}/d\mathrm{step}$ before crossing $0.9\times2/\eta$) bounding EoS self-stabilization as loss-dependent.
+\emph{(a)} Mean sharpening rate vs depth ($n_{\mathrm{layers}}\in\{1,2\}$); CE sharpens slightly faster than MSE at both depths, with overlapping error bars ($\pm1$ SE).
+\emph{(b)} Mean sharpening rate vs task difficulty (parity $k\in\{1,3\}$); CE rate grows with $k$ while MSE is flat-to-declining, confirming that the MSE arm fails to sustain progressive sharpening at larger $\eta$.
+(c)~Per-run sharpening-rate distribution by loss: the mean trends in (a)--(b)
+are not driven by single runs.
+(d)~Rate vs learning rate by loss: the self-stabilization bound is
+loss-dependent across the whole $\eta$ range.}
+\label{fig:eos_sharpen}
+\end{figure}
+
+\paragraph{Objective $\times$ optimizer across a four-rung scale ladder: the prob-MSE $\lambda_c$ is a small-model corner; the Muon no-clock regime is scale-invariant.}
+An earlier two-seed audit at $p=251$ ($\lambda\in\{0,0.03\}$) suggested the prob-MSE
+critical point does not survive scale; we settle the question with a full ladder---an independent 3-seed run set, so absolute grok steps for cells shared with the 2-seed precision audit above differ (independent draws)---
+$(p,d_{\mathrm{model}})\in\{(97,128),(251,256),(337,384),(337,512)\}$ $\times$
+\{CE, prob-MSE\} $\times$ \{AdamW, Muon\} $\times$ $\lambda\in\{0,0.03,0.1\}$, 3 seeds per
+cell (144 cells, fp32, $30{,}000$-step budget; 141 converged, 3 degenerate;
+Fig.~\ref{fig:bscaleladder}). The prob-MSE critical point vanishes monotonically with
+scale. At the base scale no seed groks at $\lambda=0$ (two degenerate at test
+$0.42$/$0.53$; one converged at test $0.92$, below the $0.95$ threshold), reproducing
+$\lambda_c\approx0.03$ of Table~\ref{tab:objective-lambdac}. At $p=251$ two of three seeds
+grok at $\lambda=0$ (grok steps $3400$ and $1000$; the third sits at test $0.95$, at
+threshold, with no grok step within budget), and at both $p=337$ rungs all three seeds
+grok ($d=384$: $3400/3700/2900$; $d=512$: $7700/10000/7600$; test $\geq0.99$). The
+grok/no-grok boundary that defines a finite prob-MSE $\lambda_c$ therefore exists only at
+the smallest rung---$0/3\to2/3\to3/3\to3/3$ seeds grokking at $\lambda=0$ across the
+ladder---and at the larger rungs $\lambda$ acts only as a delay modulator: the prob-MSE
+$\lambda_c$ is a small-model feature, not a scale-stable objective law. The optimizer half
+of the split is the half that scales. Under Muon the median grok step is $100$--$200$ at
+every rung, every objective, and every $\lambda$ (all $24$ Muon cells, $72$ runs)---objective-,
+$\lambda$-, and scale-invariant near-instant grokking (the grey band of
+Fig.~\ref{fig:bscaleladder}). Logit-MSE retains a residual Muon delay (delay ratio ${\sim}10$ at base scale);
+it was probed only in the earlier $p=251$ audit (grok step $6650\to1350$ as
+$\lambda:0\to0.03$, weight norm falling $685\to161$) and is not part of the ladder. The
+AdamW cross-entropy clock also survives with its contrast growing: the median grok step
+falls monotonically in $\lambda$ at every rung, and the $\lambda$-contrast (median grok step at $\lambda{=}0$ over $\lambda{=}0.1$) rises from $2.1\times$ ($p{=}97$) and $1.6\times$ ($p{=}251$)
+to $8.6\times$ ($p{=}337$, $d{=}384$) and $4.6\times$ ($p{=}337$, $d{=}512$): at the
+larger scales weight decay matters more for the delay, not less. Two stability notes:
+one of three CE seeds at $p{=}337$, $d{=}384$, $\lambda{=}0$ fails to train (test
+$0.07$), the only non-MSE degenerate in the ladder; and the ladder carries only the
+CE/prob-MSE pair that defined the base-scale split---StableMax, which diverged in $5$ of
+$8$ cells of the earlier $p=251$ audit (extending the numerical fragility of
+Section~\ref{sec:precision}), was not re-run.
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=\linewidth]{B_scale.pdf}
+\caption{One-scale-up precision audit at $p=251$, $d=256$ (two seeds per cell;
+Section~\ref{sec:scale}). (a)~Scale-up delay versus $\lambda$: fp32 falls from 3200
+to 300 steps while pure bf16 remains at 850. (b)~Scale-up norms versus $\lambda$: fp32
+falls from about 69 to 36.5 while bf16 remains near 58. (c)~Bf16 delay independence is
+shown with the per-seed points behind the medians. (d)~Bf16 norm independence is likewise
+visible seed by seed; the residual spread is bounded as kernel nondeterminism rather than
+interpreted as a representability threshold.}
+\label{fig:bscale}
+\end{figure*}
+
+\subsection{Synthesis: the regime map}
+\label{sec:synthesis}
+The grokking delay is a function of (precision, objective, $\lambda$, optimizer), and each
+published account is bounded to its corner (Table~\ref{tab:regime}, Table~\ref{tab:evidence-ledger}, and Fig.~\ref{fig:regimemap}). Neither the numerical
+account \citep{prieto2025stablemax} nor the geometric account \citep{khanh2026normseparation}
+is complete: the numerical account's stall signature fails to predict the delay under Muon
+and under fp64 repair (Section~\ref{sec:precision}), and the geometric account's
+delay--$\lambda$ slope is measurable only at fp32 (Section~\ref{sec:precision}) and is
+trivialized by Muon (Section~\ref{sec:objective}). The two accounts are therefore not so much
+in conflict as in complementary distribution: each is locally faithful in the corner where it
+was derived, and the appearance of a single universal “clock” is an artifact of having
+sampled only one corner. The practical reading is regime-first---before attributing a delay to
+softmax collapse or to a norm-contraction rate, one should fix precision, objective, and
+optimizer, because changing any of them can move, or erase, the quantity being attributed.
+The cross-study comparison of Section~\ref{sec:meta} (Fig.~\ref{fig:meta-slope}) places our
+fp32 slope against prior reports; the realised delay--$\lambda$ exponents scatter in a
+sub-asymptotic $[-1,-0.35]$ band.
+
+\begin{table}[htbp]
+\centering
+\caption{The grokking-delay regime map: the measured behaviour and status of each
+precision, objective, optimizer, and Edge-of-Stability regime. The companion
+claim/evidence ledger (Table~\ref{tab:evidence-ledger}) records how each claim is
+diagnosed and where it stops holding.}
+\label{tab:regime}
+\scriptsize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.24\linewidth}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}@{}}
+\toprule
+Axis / regime & Behaviour & Status \\
+\midrule
+fp32, CE, AdamW & delay--$\lambda$ slope $-0.46$ (ordering-grade, $-0.37$ to $-0.52$) & half-realized norm clock \\
+bf16, CE, AdamW & slope $0.00$; $\|w\|$ $\lambda$-invariant & artifact in pure-bf16/no-master-weight path \\
+fp64, low $\lambda$, AdamW & $0/3$ grok at $\lambda{=}0$ & trap, not a slope \\
+AdamW, prob-MSE & grok fraction collapses below $\lambda\approx0.03$ ($3/10$ at $0.01$ vs $10/10$ at $0.03$, $n{=}10$) & objective shift (within MSE) \\
+AdamW, CE/StableMax/logit-MSE & $\lambda_c\approx0$ & baseline \\
+Muon, all objectives & groks at $\lambda{=}0$; delay $\approx1$ (logit-MSE residual ${\sim}10\times$ others) & no objective-$\lambda_c$ gradient \\
+EoS $2/\eta$, MSE, large $\eta$ & divergence $6/6$ plus a 36-cell neighbour-lr audit & self-stabilization is loss-dependent \\
+SGDM, Boolean-degree target & trainable only at large width, small $\eta$; no cliff under Muon & optimizer-family cliff (satellite testbed) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Claim/evidence ledger for the regime-map narrative. The table separates
+supported decisions from the boundaries that keep the story local to the measured
+testbed.}
+\label{tab:evidence-ledger}
+\scriptsize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.18\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}@{}}
+\toprule
+Claim & Diagnostic & Evidence & Boundary \\
+\midrule
+fp32 has the real delay--$\lambda$ slope & Defloored log--log slope and weight norm response & Three nonzero $\lambda$ values at the main scale & Ordering-grade slope, not a universal exponent \\
+bf16 flatness is arithmetic in our path & Rounded-away decay update and $\lambda$-invariant norms & Main plus scale-up precision grids; FineWeb pretraining arm (zero-decay fraction $1.0$ for $\lambda\le1$, $0.42$ at $\lambda{=}3$) & An artifact corner, not a useful clock regime \\
+Objectives reparameterize $\lambda_c$ & Cross-objective critical-decay readout & CE, StableMax, prob-MSE, logit-MSE heads; $n{=}10$ boundary arm; four-rung scale ladder (CE/prob-MSE) & Objective set is finite; no masked-diffusion arm; the prob-MSE $\lambda_c$ is base-scale-only and a grok-fraction collapse, not a sharp threshold \\
+Muon collapses the objective clock & Same objective grid under Muon; matched-$\eta$ cross-control & All measured objectives grok near $\lambda{=}0$, scale-invariantly on the four-rung ladder; AdamW slope stays steep at Muon's $\eta$ & Does not explain Muon's route mechanism \\
+EoS self-stabilization is loss-dependent & $\lambda_{\max}$ and divergence/sharpening probes & CE/MSE arms plus 36-cell and 24-cell neighbour audits (parity task) & Local 420k-parameter boundary condition \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=\linewidth]{B_scaleladder.pdf}
+\caption{Objective $\times$ optimizer scale ladder (Section~\ref{sec:scale}): median grok
+step vs $\lambda$ at four $(p,d_{\mathrm{model}})$ rungs, fp32, 3 seeds per cell,
+$30{,}000$-step budget (dotted line). Medians are over grokking seeds; the text gives
+per-seed counts for mixed cells.
+(a)~Median grok step across the scale ladder, faceted by objective.
+\emph{Left} (cross-entropy, AdamW): the delay falls monotonically with $\lambda$ at every
+rung, with the $\lambda$-contrast growing at the larger rungs.
+\emph{Right} (prob-MSE, AdamW): at $p{=}97$ no seed groks at $\lambda{=}0$ within budget
+($\times$ at the ceiling)---the finite $\lambda_c$---while every larger rung groks at
+$\lambda{=}0$. Grey dashed line and band: median and min--max of the Muon medians across
+all four rungs ($100$--$200$ everywhere)---objective-, $\lambda$-, and scale-invariant.
+(b)~Per-seed grok steps by rung at $\lambda=0.1$: AdamW's rung ordering and
+Muon's rung collapse are both seed-consistent.
+(c)~Grok rate per cell (3 seeds): the single no-grok cell (prob-MSE, AdamW,
+$\lambda=0$, $p=97$) is flagged, not silently censored.
+(d)~Cross-rung spread (max/min median grok step at $\lambda=0.1$): scale moves
+AdamW's clock but not Muon's---the scale-invariance contrast in one number.}
+\label{fig:bscaleladder}
+\end{figure*}
+
+\section{Related work}
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\linewidth]{B_regimemap.pdf}
+\caption{Regime map assembled from four measured corners. (a)~Precision regime:
+defloored delay--$\lambda$ slopes separate the fp32 clock from the bf16 rounding artifact
+and fp64 low-$\lambda$ trap. (b)~Objective regime: the derived AdamW failure boundary is
+finite only for prob-MSE, while all Muon cells grok at $\lambda=0$. (c)~Optimizer regime:
+per-seed modular-addition delays at $\lambda=0$ show Muon collapsing the AdamW clock; this
+panel does not reuse the separate SGDM cliff testbed. (d)~EoS boundary: finite-readout
+rates in the 84-cell dense sweep bound the loss-dependent sharpness corner.}
+\label{fig:regimemap}
+\end{figure}
+
+\label{sec:related}
+\citet{prieto2025stablemax} study cross-entropy with a $\lambda=0$ precision ablation only;
+we add the $\lambda\times$objective interaction and show the stall signature does not predict
+the delay under Muon or fp64 repair. The norm-separation delay law
+\citep{khanh2026normseparation} is established for fp32 $+$ softmax $+$ SGD/AdamW; we add the
+precision and objective axes and show its slope is fp32-only and Muon-trivialized. The
+cross-entropy $\lambda_c$ localization \citep{verma2026weightdecay} establishes $\lambda_c$'s
+existence; we claim only the cross-objective shift. Masked-diffusion training removes
+grokking \citep{huang2026maskeddiffusion}; we treat the objective axis as a controlled
+cross-objective comparison rather than re-deriving that result. \citet{tveit2025muongrokking}
+show Muon accelerates grokking on a bare grid (varying the output activation under
+cross-entropy), one of several reported accelerators alongside gradient filtering
+\citep{lee2024grokfast}; we add the $\lambda$ and precision conditioning and the $\lambda_c$ readout,
+and distinguish the activation axis from the loss-objective axis. The Edge-of-Stability
+literature \citep{cohen2021eos,cohen2022adaptiveeos} supplies the $2/\eta$ law and its
+adaptive-optimizer correction, which we use to bound Section~\ref{sec:eos}. \citet{neucom2026grokking} reconcile grokking
+with statistical-learning-theory generalization bounds, situating the delay in norm- and
+stability-based terms.
+
+\subsection*{Direct prior-work comparisons}
+\label{sec:priorwork-compare}
+
+Table~\ref{tab:prior-comparison} summarizes the per-paper comparisons that follow.
+
+\paragraph{vs.\ \citet{verma2026weightdecay} --- CE $\lambda_c$ is testbed-dependent, not universal.}
+Verma reports a cross-entropy critical weight decay of $\lambda_c\approx0.0158$ on a
+comparable modular-addition setup. On our testbed, cross-entropy (softmax-CE) groks at
+$\lambda=0$ ($\lambda_c\approx0$): no finite CE critical weight decay appears. A
+finite $\lambda_c$ emerges in our sweep only for probability-space MSE
+($\lambda_c\approx0.03$ as a grok-fraction boundary: $3/10$ seeds grok within budget at
+$\lambda=0.01$ versus $10/10$ at $\lambda\geq0.03$, $n{=}10$;
+scale-bound---Section~\ref{sec:scale}). We therefore frame this
+as a divergence due to testbed and objective: a finite $\lambda_c$ is not a universal
+CE property but an objective- and setup-specific one. We do not claim to refute
+\citet{verma2026weightdecay} globally; their result may reflect a narrower regime (e.g.\
+dataset fraction, model width, or initialization scale) that is not present in our full-batch
+$p=97$ setting. The contribution we add is the cross-objective shift of $\lambda_c$
+(CE$\to$prob-MSE), not the existence of a CE $\lambda_c$.
+
+\paragraph{vs.\ \citet{khanh2026normseparation} --- fp32 slope is consistent with
+norm-clock; precision bounds it.}
+The norm-separation law predicts a delay--$\lambda$ slope governed by the contraction rate
+$\gamma_{\mathrm{eff}}=\eta\lambda$, with slope $\to-1$ as the weight-decay term dominates,
+and reports an empirical inverse-law fit of $T_{\mathrm{grok}}\propto1/\lambda$ with
+$R^2=0.97$.
+Our fp32 defloored slope of $-0.46$ is consistent with a weight-decay-driven clock at
+this scale---it is half-realized, not refuted. What we add is that the clock is
+precision-bounded: the bf16 slope ($0.00$) is not a distinct regime but a rounding artifact
+in our pure-bf16/no-master-weight path (Proposition~\ref{prop:bf16}), and the fp64 endpoint
+is a low-$\lambda$ trap rather than a steeper version of the same slope. The norm-clock
+account is therefore accurate for fp32; our result establishes its precision boundary.
+
+\paragraph{vs.\ \citet{prieto2025stablemax} --- StableMax groks at $\lambda\approx0$;
+$\lambda_c$ shift is objective-specific.}
+StableMax is one of our objective heads. We reproduce that StableMax (like CE) groks at
+$\lambda=0$ ($\lambda_c\approx0$), consistent with \citeauthor{prieto2025stablemax}'s
+account of numerically-stabilized cross-entropy recovering grokking. We add that the $\lambda_c$
+shift to a finite value is not removed by StableMax alone: it is specific to
+probability-space MSE. Numerics repair (StableMax) and weight-decay dependence of $\lambda_c$
+are therefore orthogonal axes in our factored design.
+
+\paragraph{vs.\ \citet{micikevicius2018mixedprecision} --- scope of our bf16 artifact.}
+Standard mixed-precision training uses fp32 master weights alongside fp16/bf16
+compute~\citep{micikevicius2018mixedprecision}; in that path the decoupled weight-decay update
+accumulates in fp32 and is not rounded away. Our bf16 underflow artifact
+(Proposition~\ref{prop:bf16}) is specific to the no-master-weight pure-bf16 path: the
+rounding occurs because the per-step decay $\eta\lambda w_i$ falls below the bf16
+unit-in-last-place before any fp32 accumulation takes place. Modern fused or mixed-precision
+AdamW stacks that keep fp32 optimizer states or master weights would not show the
+flat-clock artifact we report; the warning is therefore scoped to the specific
+implementation path, not to bf16 hardware in general. The scoping is now measured at
+pretraining scale: in the FineWeb arm of Section~\ref{sec:scale} the fp32-master path
+rounds away no decay update at any $\lambda$ (zero-decay fraction $0.000$), while the
+no-master path deletes every decay update for $\lambda\le1$.
+
+\begin{table}[htbp]
+\centering
+\caption{Direct comparison of key quantities: this work vs.\ closely related prior results.
+$\lambda_c$: smallest weight decay at which all seeds grok; “$\approx0$” = groks at $\lambda=0$.
+Slope: defloored log--log delay--$\lambda$ slope at fp32 (this work) or as reported.
+Mixed-precision scope: whether fp32 master weights are used.
+Divergence cells mark where our testbed result differs from prior work; consistency cells mark
+where we reproduce or extend the prior finding.}
+\label{tab:prior-comparison}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}@{}}
+\toprule
+Prior work & Their result & Our result & Relation \\
+\midrule
+\citet{verma2026weightdecay} & CE $\lambda_c\approx0.0158$ (mod-add) &
+  CE $\lambda_c\approx0$; finite grok-fraction boundary $\lambda_c\approx0.03$ for prob-MSE only &
+  Divergence: finite $\lambda_c$ is objective- and testbed-dependent, not a universal CE property \\
+\citet{khanh2026normseparation} & delay--$\lambda$ slope $\to{-1}$ (norm clock, fp32) &
+  fp32 slope $-0.46\pm0.07$ over $43$ runs (half-realized; $-0.50\pm0.09$ on the original nine-run population); bf16 slope $0.00$ (rounding artifact); fp64 = low-$\lambda$ trap &
+  Consistent at fp32; adds precision boundary (clock is fp32-only as measured) \\
+\citet{prieto2025stablemax} & StableMax recovers grokking at $\lambda=0$ &
+  StableMax $\lambda_c\approx0$ (reproduced); prob-MSE $\lambda_c\approx0.03$ (new) &
+  Consistent; adds that $\lambda_c$ shift is objective-specific (prob-MSE), not removed by numerics repair \\
+\citet{micikevicius2018mixedprecision} & fp32 master weights preserve update fidelity &
+  Pure-bf16/no-master-weight path rounds away decay ($\lambda^*=2^{-9}/\eta\approx1.95$ at $\eta=10^{-3}$) &
+  Complementary scope: artifact is no-master-weight path only; standard mixed-precision unaffected \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Cross-study synthesis: the weight-decay clock is sub-asymptotic.}
+\label{sec:meta}
+Our precision-resolved slopes can be placed against every published study we could locate
+that reports a grokking delay--$\lambda$ relationship on a comparable testbed. Harmonising
+each onto a single log--log exponent (delay $\propto \lambda^{\text{slope}}$;
+Table~\ref{tab:meta-slope}, Fig.~\ref{fig:meta-slope}) yields a consistent cross-laboratory
+picture.
+
+\begin{table}[htbp]
+\centering
+\caption{Harmonised grokking delay--$\lambda$ exponents across studies. “Derived” slopes
+are computed by us from the two reported delay endpoints,
+$\mathrm{slope}=\log(T_2/T_1)/\log(\lambda_2/\lambda_1)$; “asserted” is the authors'
+stated scaling without a reported fit. All prior studies use modular addition; metrics are
+epochs or optimizer steps as reported. Endpoint uncertainty of $\pm0.05$--$0.10$~dex per
+reported delay propagates to $\pm0.05$--$0.14$ ($1\sigma$) on each derived exponent
+(Appendix~\ref{app:metaslope-uncertainty}). Our fp32 entry is the balanced fit over all
+$43$ defloored fp32 runs; the original nine-run population gives $-0.50\pm0.09$ and
+level-deletion moves the coefficient over $-0.37$ to $-0.52$
+(Appendix~\ref{app:censored}).}
+\label{tab:meta-slope}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.26\linewidth}ll>{\raggedright\arraybackslash}p{0.30\linewidth}@{}}
+\toprule
+Study & Testbed & $\lambda$ range & Delay--$\lambda$ exponent \\
+\midrule
+\citet{liu2023omnigrok} (Omnigrok) & mod-add $p{=}113$ & ${\sim}[0.01,1]$ & $-1$ (asserted, ${\sim}2$ decades) \\
+\citet{khanh2026normseparation}    & mod-add $p{=}97$  & $[0.1,1.0]$      & $-1$ theory; $-0.78$ derived ($R^2{=}0.97$) \\
+\citet{verma2026weightdecay}       & mod-add $p{=}97$  & $[0.1,2.0]$      & $-0.86$ derived \\
+\citet{xu2026multitask} (multi-task) & mod-add ($\times2$/$\times3$) & $[0.1,1.0]$ & $-0.87$/$-0.97$ derived (dual/tri) \\
+This work (fp32)          & mod-add $p{=}97$  & $[0.01,1.0]$     & $-0.46 \pm 0.07$ ($43$ runs) \\
+\textbf{This work (bf16)}          & mod-add $p{=}97$  & ---              & $\mathbf{0.00 \pm 0.12}$ (artifact) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Meta-conclusion.} Four independent studies and our fp32 measurement agree
+that the grokking delay scales as a near-inverse power of weight decay, yet the realised
+exponents cluster below the theoretical $-1$: Omnigrok asserts $-1$ only “roughly”
+over two decades \citep{liu2023omnigrok}; the studies reporting fittable endpoints give
+$-0.78$ \citep{khanh2026normseparation}, $-0.86$ \citep{verma2026weightdecay}, and
+$-0.87$/$-0.97$ across dual/tri-task settings \citep{xu2026multitask}; our defloored
+fp32 slope is $-0.46$ (we exclude the censored fp64 arm, which traps at low $\lambda$ and
+has no comparable slope; Section~\ref{sec:precision}). The realised exponents cluster in a sub-asymptotic
+$[-1,-0.35]$ band, consistent with (but not established by) a damped inverse
+contraction-rate law once the co-varying memorisation-norm term is folded in---an effect
+\citet{khanh2026normseparation} attribute explicitly to log-norm drift. The lone null is our bf16 slope $\approx 0$, which
+Proposition~\ref{prop:bf16} identifies as a rounding artifact, not counter-evidence. No single
+study establishes this sub-asymptotic regularity; it is visible only when the studies are
+placed on a common axis. Because the derived prior exponents rest on two reported
+endpoints each, we propagate a plausible endpoint uncertainty ($\pm0.05$--$0.10$~dex per
+endpoint) into their slopes: the resulting 95\% intervals are $0.21$--$0.55$ wide
+(Appendix~\ref{app:metaslope-uncertainty}), wider than the $0.09$--$0.19$ pairwise
+differences among the derived exponents, and two of the four fine-scenario intervals
+reach $-1$. The comparison is therefore descriptive: published exponents scatter across
+$[-1,-0.35]$ and are not mutually distinguishable at plausible endpoint precision. Our
+precision sweep shows one concrete way a measured exponent can move (a pure-bf16 update
+path drives it to $0.00$), but we do not claim that precision differences explain the
+cross-study scatter.
+
+\paragraph{Our own estimate is the band's shallow endpoint.} The scatter is not symmetric
+about its centre, and it is our measurement that sits furthest out: at $-0.46\pm0.07$ the
+fp32 slope lies about six standard errors from the mean of the four derived prior
+exponents ($-0.87$), and more than four standard errors from each of them individually,
+while the priors themselves cluster within $[-0.97,-0.78]$. We do not resolve this
+distance, and three features of our measurement are the candidate explanations. First,
+our $\lambda$ span is wider at the shallow end: we fit over $[0.01,1.0]$, whereas the
+derived priors fit over $[0.1,1.0]$ or $[0.1,2.0]$, so our leftmost levels sample a
+low-weight-decay region the priors do not, and a curved delay--$\lambda$ relation that
+flattens as $\lambda\to0$ would shallow our coefficient relative to theirs by
+construction. Second, our estimator differs: we defloor the delay against the
+memorisation step and measure on a fine evaluation cadence, which removes a
+budget-saturation ceiling that would otherwise steepen the high-$\lambda$ end. Third, we
+weight $\lambda$ levels equally rather than runs equally, and the per-run pooled fit on
+the same population is shallower still ($-0.41$), so the direction of our estimate does
+not depend on that choice. The consequence for the comparison is stated plainly: the
+$[-1,-0.35]$ band is descriptive of between-study spread rather than a resolved
+sub-asymptotic law, and its shallow endpoint is set by this work alone. What survives
+across all six entries is the sign and the ordering, not the value of the exponent.
+
+\section{Discussion}
+\label{sec:discussion}
+The grokking delay is not governed by a single clock. On a controlled testbed, numerical
+precision, training objective, weight decay, and optimizer each reparameterize the delay,
+and the two leading causal accounts each hold only in one corner of that space. The most
+actionable contributions of this paper are negative results: a popular bf16 “flat clock” can be an arithmetic artifact in pure-bf16/no-master-weight updates
+(decoupled weight decay is rounded away), a monotone three-precision slope law does not hold
+(fp64 traps rather than steepens), an orthogonalizing optimizer collapses rather than
+re-shapes the objective dependence, and SGD-momentum exhibits a trainability cliff---absent
+under Muon---whose edge shifts with target structure (Section~\ref{sec:cliff}). More generally, the result is a caution against reading a
+single mechanistic “clock” off a single configuration: grokking-delay claims should travel
+with the precision, objective, and optimizer at which they were measured. Mapping which
+account owns which regime, and bounding each, is the contribution.
+
+\paragraph{Limitations.}
+\label{sec:limitations}
+The core regime map is established on a single main testbed (modular addition $p=97$,
+$d=128$, two layers, full-batch), and the two corroborating results use two
+further task families (a parity-classification EoS sweep in Section~\ref{sec:eos} and a
+Boolean-degree trainability cliff in Section~\ref{sec:cliff}). The objective $\times$
+optimizer axis is the only one probed across scales (the four-rung ladder of
+Section~\ref{sec:scale}, up to $p{=}337$, $d{=}512$); the precision axis has a single
+$p{=}251$ audit plus a real-pretraining demonstration of the bf16 rounding mechanism
+(the FineWeb arm of Section~\ref{sec:scale}), whose validation-loss reading is bounded
+to a single $0.35$B-token budget---the sign of the loss consequence of deleted decay at
+other budgets is not measured here---and the task family, full-batch regime, and
+two-layer depth of the main testbed are unvaried throughout. The headline delay--$\lambda$ slopes were fit on three
+nonzero $\lambda$ values; a hardening refit on five $\lambda$ spanning two decades
+($\lambda\in\{0.01,0.03,0.1,0.3,1.0\}$, 3 seeds each) reproduces them within error---fp32
+$-0.49\pm0.08$, bf16 $-0.00\pm0.10$ with the grok step $\lambda$-invariant at all five
+$\lambda$---so the slopes are no longer resolution-limited, though they remain
+single-testbed. A $28$-run fresh-seed replication ($n{=}10$ per $\lambda$ after
+pooling) reproduces the per-cell fp32 delays but shallows the per-run pooled coefficient
+to $-0.41\pm0.05$, or $-0.46\pm0.07$ once the unequal seed counts across $\lambda$ are
+balanced (Section~\ref{sec:precision}; Appendix~\ref{app:censored}), so the fp32
+exponent should be read as ordering-grade ($-0.37$ to $-0.52$ across populations,
+$\lambda$ spans, and level weightings), not as a sharp constant. The
+bf16 slope is a full-bf16/no-master-weight rounding artifact (final $\|w\|$ $\lambda$-invariant),
+not a precision regime of the clock---the fp32-master-weight control restores the fp32
+slope---and the fp64 endpoint is a trap, not a slope; we
+therefore avoid any monotone three-precision slope law. The precision axis is also
+incomplete at the low end: a parallel fp16 arm intended to test the analogous
+underflow prediction ($\lambda^{*}=2^{-12}/\eta\approx0.24$) was overflow-censored in
+$14/14$ runs---fp16's narrower $8$-bit exponent overflowed on this task before the
+decay boundary could be read---so the fp16 prediction remains untested rather than
+refuted (Section~\ref{sec:precision}). StableMax is
+run-to-run bistable at $\lambda=0$, so its claims are existence-grade only. The measurability
+of the optimization EoS $2/\eta$ threshold on a 420k-parameter model is itself a boundary
+condition. Fresh neighbour audits keep CE finite across the probed large-step range while MSE becomes
+non-finite: the 36-cell audit covers $\eta\in\{0.012,0.075,0.1\}$ and the additional
+24-cell bridge covers $\eta\in\{0.025,0.05\}$, with MSE non-finite in 3/6 cells at
+$0.025$ and 6/6 cells at $0.05$. This supports the loss-dependence boundary without
+turning it into a universal EoS law.
+The objective set is four heads; we do not run a masked-diffusion arm (it requires
+input-token corruption in the data path and the no-grokking result is prior art
+\citep{huang2026maskeddiffusion}). The objective $\times$ sharpness probe of
+Section~\ref{sec:eos} is a clean negative reported as such.
+Finally, the four-rung scale ladder (Section~\ref{sec:scale}) shows the prob-MSE finite
+$\lambda_c\approx0.03$---already probabilistic at base scale ($3/10$ seeds grok within
+budget at $\lambda=0.01$; Section~\ref{sec:objective})---is itself scale-bound: the grok/no-grok boundary at $\lambda=0$
+exists only at $p{=}97$ ($0/3$ seeds grok), with $2/3$ grokking at $p{=}251$ and $3/3$ at
+both $p{=}337$ rungs, while Muon's objective-invariance holds at every rung. The reported
+$\lambda_c$ is therefore a property of the main testbed rather than a scale-free constant.
+
+\section*{Funding}
+This research received no external funding.
+
+\section*{Declaration of competing interest}
+The author declares no competing financial or personal interests.
+
+\section*{CRediT author statement}
+
+Zeyu Fu: Conceptualization, Methodology, Software, Investigation, Formal
+analysis, Writing -- original draft, Writing -- review \& editing.
+
+\section*{Data availability}
+All experiments are synthetic (modular arithmetic) and fully specified in
+Section~\ref{sec:setup}. The complete training, probe, and analysis code, the per-cell
+result logs, and the figure-generation scripts required to reproduce every reported
+result and figure are archived in a public repository under open licenses (code: MIT;
+data and figures: CC~BY~4.0). Archive DOI: \href{https://doi.org/10.5281/zenodo.21020326}{\texttt{10.5281/zenodo.21020326}}.
+
+
+\clearpage
+\appendix
+\setcounter{figure}{0}\renewcommand{\thefigure}{A\arabic{figure}}
+\setcounter{table}{0}\renewcommand{\thetable}{A\arabic{table}}
+% Keep hyperref anchors unique after the counter reset (avoids duplicate-destination warnings)
+\renewcommand{\theHfigure}{A\arabic{figure}}
+\renewcommand{\theHtable}{A\arabic{table}}
+
+\section{Supplementary robustness figures}\label{app:robustness}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{B_eos_bridge.pdf}
+\caption{Boundary-expanding end-of-stable-sharpness sweep at $\eta\in\{0.025,0.05\}$, 6 seeds per loss (Section~\ref{sec:eos}).
+\emph{(a)} Finite sharpness readout rate: CE is finite in all 12 cells ($6/6$ at both $\eta$ values); MSE loses finiteness in $3/6$ cells at $\eta{=}0.025$ and $6/6$ cells at $\eta{=}0.05$.
+\emph{(b)} Mean final test accuracy: all cells near chance (${\approx}50\%$) confirming the parity task is unsolved, so the sharpness loss is not confounded with task completion.
+The loss-dependent boundary is reported as cell-level finite/non-finite status, not a universal EoS law.
+\emph{Task: parity classification} ($n{=}512$, vocab$=8$, $k{=}3$).
+(c)~Per-run final sharpness ratios (finite runs, log scale) against the
+$2/\eta$ clamp line.
+(d)~The readout-loss boundary as a map: which ($\eta$, loss) cells go
+non-finite, with per-cell counts.}
+\label{fig:eos-bridge}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{B_eos_dense.pdf}
+\caption{Dense end-of-stable-sharpness sweep across 84 cells on the parity task ($n{=}512$, vocab$=8$, $k{=}3$).
+(a)~Heatmap of the non-finite rate by loss and learning rate (fractions of 6 seeds): CE stays $0/6$ at every $\eta$; MSE is $0/6$ at $\eta\le 0.02$, $3/6$ at $\eta{=}0.025$, and $6/6$ for every $\eta\ge 0.03$.
+(b)~Marginal finite rate by $\eta$: CE remains at $1$ throughout; MSE drops from $1$ to $0.5$ at $\eta{=}0.025$ and to $0$ thereafter.
+(c)~Mean $\lambda_{\max}/(2/\eta)$ ratio on finite runs (dotted line at the clamp).
+(d)~Mean test accuracy stays near chance ($\approx 0.5$) for both losses, so the task remains unsolved.
+CE remains finite in all 42 lr--seed cells, whereas MSE is non-finite in 27/42 cells.
+The result supports a local loss-dependent regime boundary, not a universal EoS law.}
+\label{fig:eos-dense}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{B_objsharp.pdf}
+\caption{On-testbed loss-Hessian sharpness across objective $\times$ optimizer
+(mod-add $p=97$, $\lambda=0.1$, $n=3$ seeds), supporting the objective-sharpness
+negative control of Section~\ref{sec:eos}. Each objective in (a)--(b) shows its peak sharpness
+$\lambda_{\max}^{\mathrm{peak}}$ (blue) and its sharpness at the grokking step (orange),
+joined by a segment; faint points are per-seed values; the axis is logarithmic.
+\emph{(a)} Under AdamW, prob-MSE is the sharpest objective at peak ($54.7$) and relaxes
+to near-zero at grok. \emph{(b)} Under Muon the ordering changes---prob-MSE is the
+flattest objective---so the cross-objective sharpness ordering is
+optimizer-dependent rather than homogenized.
+\emph{(c)} Peak sharpness versus grok step per run (Spearman $\rho=0.55$, $p=0.03$).
+\emph{(d)} Seeds per cell: peak uses every seed; at-grok counts grokking seeds only.
+The StableMax-AdamW at-grok value rests on the single seed that grokked (the other two
+failed to generalize; $n=1$), so it is reported as existence rather than a rate.}
+\label{fig:objsharp}
+\end{figure}
+
+\section{Censored-regression refits of the delay--$\lambda$ slopes}\label{app:censored}
+
+The delay--$\lambda$ slopes of Table~\ref{tab:precision-slopes} are ordinary-least-squares
+(OLS) fits of $\log_{10}(\text{delay})$ on $\log_{10}\lambda$ over per-seed runs. Two
+features of the measurement process are ignored by OLS. First, runs that never grok
+within the $30$k-step budget are excluded from the fit entirely, although each such run
+carries the information that its delay exceeds $30{,}000-T_{\mathrm{mem}}$ steps
+(right-censoring); this selective exclusion biases a fitted slope toward zero whenever
+the failures concentrate at one end of the $\lambda$ range, as they do at fp64. Second,
+the grok and memorization steps are first-evaluation-past-threshold readings on an
+evaluation grid of cadence $c$ ($100$ steps for the grid arms, $5$ for the fine arm,
+Table~\ref{tab:lambdagrids}), so a measured delay $d$ constrains the true delay only to
+the interval $(d-c,\,d+c)$ (interval censoring).
+
+We therefore refit every slope by maximum likelihood under the model
+$\log_{10}(\text{delay}) = a + b\log_{10}\lambda + \varepsilon$,
+$\varepsilon\sim\mathcal{N}(0,\sigma^2)$, in which each grokked run contributes an
+interval-censored likelihood term over $(d-c,\,d+c)$ and each never-grokked run (in the
+fitted $\lambda$ range) contributes a right-censored term at $30{,}000-T_{\mathrm{mem}}$.
+The fit populations are identical to the published OLS fits, with the censored fits
+adding back only the runs OLS dropped. Standard errors are from the inverse observed
+information. Table~\ref{tab:censored-slopes} reports the comparison.
+
+The final two rows extend the fp32 population with the revision-stage replication
+ladder (seven fresh seeds per cell at $\lambda\in\{0.01,0.03,0.1,0.3\}$, $5$-step
+cadence; all $28$ runs grok, so no run is right-censored). The replication arm alone
+gives $-0.36\pm0.07$; pooling all archived defloored fp32 cells ($n{=}10$ per ladder
+$\lambda$, plus the three fine-arm $\lambda{=}1$ runs) gives $-0.41\pm0.05$; restricting
+the pool to the published headline population plus the new runs gives the same
+$-0.41$ ($\pm0.06$). The pooled coefficient is shallower than the nine-run headline
+because the shorter $\lambda\leq0.3$ span fits at $\approx-0.37$ while the
+$\lambda{=}1$ cells steepen any fit that includes them; Section~\ref{sec:precision}
+draws the corresponding ordering-grade reading.
+
+\begin{table}[htbp]
+\centering
+\caption{OLS versus censored maximum-likelihood delay--$\lambda$ slopes (softmax CE
+$\times$ AdamW arms of Table~\ref{tab:precision-slopes} and
+Section~\ref{sec:precision}). “Interval” treats the eval cadence as interval
+censoring on the grokked runs only; “$+$right” additionally re-enters never-grokked
+runs as right-censored at the step budget. $n_{\mathrm{cens}}$ is the number of
+right-censored runs entering the last column. Every published arm in which all runs
+grok is unchanged to within $0.01$; the single material move among the refits is fp64,
+where restoring the two censored $\lambda{=}0.01$ runs steepens the
+coefficient---reinforcing that the fp64 column is a low-$\lambda$ trap rather than a
+comparable slope. The last two rows are new populations (the 2026 revision replication
+ladder, alone and pooled with the archived defloored fp32 cells), not refits of a
+published fit.}
+\label{tab:censored-slopes}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Arm & OLS & MLE (interval) & MLE (interval $+$ right) & $n_{\mathrm{cens}}$ \\
+\midrule
+fp32 defloored (headline)      & $-0.50\pm0.09$ & $-0.50\pm0.08$ & $-0.50\pm0.08$ & $0$ \\
+bf16 defloored (pure-bf16 path) & $\phantom{-}0.00\pm0.12$ & $\phantom{-}0.00\pm0.11$ & $\phantom{-}0.00\pm0.11$ & $0$ \\
+bf16 $+$ fp32 master (control) & $-0.46\pm0.10$ & $-0.46\pm0.09$ & $-0.46\pm0.09$ & $0$ \\
+fp32 identical-grid refit      & $-0.48\pm0.09$ & $-0.48\pm0.08$ & $-0.48\pm0.08$ & $0$ \\
+fp32 five-$\lambda$ refit      & $-0.49\pm0.08$ & $-0.49\pm0.08$ & $-0.49\pm0.08$ & $0$ \\
+bf16 five-$\lambda$ refit      & $-0.00\pm0.10$ & $-0.00\pm0.09$ & $-0.00\pm0.09$ & $0$ \\
+fp64 defloored (trap)          & $-0.87\pm0.11$ & $-0.87\pm0.09$ & $-1.00\pm0.09$ & $2$ \\
+\midrule
+fp32 replication ladder ($7$ fresh seeds/$\lambda$, $\lambda\leq0.3$, cadence $5$) & $-0.36\pm0.07$ & $-0.36\pm0.07$ & $-0.36\pm0.07$ & $0$ \\
+fp32 combined ($n{=}10$/$\lambda$ $+$ fine $\lambda{=}1$; $43$ runs) & $-0.41\pm0.05$ & $-0.41\pm0.05$ & $-0.41\pm0.05$ & $0$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+The reading is twofold. For the arms on which the paper's claims rest (fp32, bf16,
+the master-weight control, and the five-$\lambda$ refits), neither censoring mechanism
+moves the slope: the headline $-0.50$ and the artifact $0.00$ are robust to both the
+budget and the evaluation grid. For fp64, the OLS value $-0.87$ understates the
+low-$\lambda$ failure; the censored refit ($-1.00\pm0.09$) is reported side by side
+with it in Section~\ref{sec:precision}, and neither is treated as a clock measurement.
+The pooled fp32 value ($-0.41\pm0.05$) differs from the nine-run headline through
+sample size and $\lambda$ span, not through censoring: with every run grokking, OLS
+and both MLE variants agree to three decimals on each new population.
+
+\paragraph{Balanced fits and level-deletion sensitivity.}
+The pooled fit weights each run equally, and the $43$-run fp32 population is not
+balanced: $\lambda\in\{0.01,0.03,0.1,0.3\}$ carry ten seeds each while $\lambda{=}1$
+carries three, so the pooled coefficient is pulled toward the four ladder levels and
+away from the steepening $\lambda{=}1$ end. Refitting on the five level means---one
+observation per $\lambda$, each weighted equally---gives $-0.46\pm0.07$ on the same runs,
+and a $\lambda$-clustered (CR1) standard error on the pooled fit widens it from $0.05$ to
+$0.06$ without moving the point estimate. We report the balanced value as the paper's
+fp32 estimate because it does not inherit the design imbalance, and the pooled value
+beside it; the balanced fit buys this at the cost of residual degrees of freedom (three
+at five levels, two at four), so its standard error is the less stable of the two.
+Table~\ref{tab:balanced-slopes} gives the three estimators together with the
+level-deletion sensitivity. Dropping any one $\lambda$ level moves the pooled
+coefficient over $[-0.52,-0.37]$ and the balanced coefficient over $[-0.56,-0.37]$, the
+extremes set by the two ends of the ladder: deleting $\lambda{=}0.01$ steepens the fit,
+deleting $\lambda{=}1$ shallows it. When $\lambda{=}1$ is deleted the remaining four
+levels carry ten seeds each, so the pooled and balanced fits coincide exactly at
+$-0.37$, which is the arithmetic statement of where the difference between them comes
+from. No deletion approaches either the bf16 $0.00$ or the asymptotic $-1$. The
+$\lambda{=}1$ cells are also the ones measured at cadence $5$ rather than $100$;
+substituting the cadence-$100$ cells for them moves the slope by $0.017$ (nine-run
+population), $0.014$ (five-$\lambda$), and $0.007$ ($43$-run), which is smaller than
+every level-deletion move above.
+
+\begin{table}[htbp]
+\centering
+\caption{Estimator and level-deletion sensitivity of the fp32 delay--$\lambda$ slope on
+the $43$-run defloored population (softmax CE $\times$ AdamW). “Pooled” is OLS with one
+observation per run; “balanced” is OLS on the per-$\lambda$ means of
+$\log_{10}(\text{delay})$, weighting each $\lambda$ level equally. The full-population
+row also carries the $\lambda$-clustered (CR1) standard error on the pooled fit,
+$0.06$. Deletion rows refit after removing one $\lambda$ level entirely. Standard
+errors on the balanced deletion fits are omitted because they rest on two residual
+degrees of freedom.}
+\label{tab:balanced-slopes}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Population & Pooled slope $\pm$ SE & Balanced slope & $n$ runs \\
+\midrule
+All five $\lambda$ levels        & $-0.41\pm0.05$ & $-0.46\pm0.07$ & $43$ \\
+\midrule
+without $\lambda{=}0.01$         & $-0.52\pm0.07$ & $-0.56$ & $33$ \\
+without $\lambda{=}0.03$         & $-0.40\pm0.05$ & $-0.44$ & $33$ \\
+without $\lambda{=}0.1$          & $-0.43\pm0.05$ & $-0.46$ & $33$ \\
+without $\lambda{=}0.3$          & $-0.40\pm0.07$ & $-0.46$ & $33$ \\
+without $\lambda{=}1$            & $-0.37\pm0.06$ & $-0.37$ & $40$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Endpoint uncertainty of the derived cross-study exponents}
+\label{app:metaslope-uncertainty}
+
+The “derived” exponents of Table~\ref{tab:meta-slope} are computed from two reported
+delay endpoints each,
+\[
+\mathrm{slope}=\frac{\log_{10}(T_2/T_1)}{\log_{10}(\lambda_2/\lambda_1)}.
+\]
+Each endpoint $T_i$ is known only to a reporting increment (values quoted at coarse
+rounding or read from published log-axis figures). Assigning each endpoint an
+uncertainty of $\pm\Delta$~dex ($\log_{10}$ units) and propagating gives
+$\sigma_{\mathrm{slope}}=\sqrt{2}\,\Delta/\log_{10}(\lambda_2/\lambda_1)$.
+We evaluate two scenarios: $\Delta=0.05$~dex ($\approx\pm12\%$ per endpoint) and
+$\Delta=0.10$~dex ($\approx\pm26\%$; Table~\ref{tab:metaslope-ci}).
+
+\begin{table}[htbp]
+\centering
+\caption{Propagated endpoint uncertainty for the derived cross-study delay--$\lambda$
+exponents of Table~\ref{tab:meta-slope}. Span is the $\lambda$ range in decades; 95\%
+intervals are $\pm1.96\sigma_{\mathrm{slope}}$.}
+\label{tab:metaslope-ci}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Study & Derived slope & Span (dex) & 95\% CI ($\Delta{=}0.05$) & 95\% CI ($\Delta{=}0.10$) \\
+\midrule
+\citet{khanh2026normseparation} & $-0.78$ & $1.00$ & $[-0.92,\,-0.64]$ & $[-1.06,\,-0.50]$ \\
+\citet{verma2026weightdecay}    & $-0.86$ & $1.30$ & $[-0.97,\,-0.75]$ & $[-1.07,\,-0.65]$ \\
+\citet{xu2026multitask} (dual)  & $-0.87$ & $1.00$ & $[-1.01,\,-0.73]$ & $[-1.15,\,-0.59]$ \\
+\citet{xu2026multitask} (tri)   & $-0.97$ & $1.00$ & $[-1.11,\,-0.83]$ & $[-1.25,\,-0.69]$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Under the fine-increment scenario the derived exponents carry 95\% intervals of width
+$0.21$--$0.28$; under the coarse scenario, $0.43$--$0.55$. The pairwise differences
+among the derived exponents ($0.09$--$0.19$) fall inside these intervals, and two of
+the four $\Delta{=}0.05$ intervals reach the theoretical $-1$. The cross-study
+comparison of Section~\ref{sec:meta} is therefore read descriptively: published
+exponents scatter across $[-1,-0.35]$ and are not mutually distinguishable at plausible
+endpoint precision.
+
+\bibliographystyle{plainnat}
+\clearpage
+\section*{Declaration of generative AI and AI-assisted technologies}
+
+During the preparation of this work the author used Claude (Anthropic) to assist
+with drafting and editing the manuscript text, developing and reviewing the
+analysis code, and preparing the figures. After using this tool, the author
+reviewed and edited the content as needed and takes full responsibility for the
+content of the published article.
+
+\begin{thebibliography}{20}
+\expandafter\ifx\csname natexlab\endcsname\relax\def\natexlab#1{#1}\fi
+\providecommand{\url}[1]{\texttt{#1}}
+\providecommand{\href}[2]{#2}
+\providecommand{\path}[1]{#1}
+\providecommand{\DOIprefix}{doi:}
+\providecommand{\ArXivprefix}{arXiv:}
+\providecommand{\URLprefix}{URL: }
+\providecommand{\Pubmedprefix}{pmid:}
+\providecommand{\doi}[1]{\href{https://doi.org/#1}{\path{doi:#1}}}
+\providecommand{\Pubmed}[1]{\href{pmid:#1}{\path{#1}}}
+\providecommand{\bibinfo}[2]{#2}
+\ifx\xfnm\relax \def\xfnm[#1]{\unskip,\space#1}\fi
+%Type = Inproceedings
+\bibitem[{Cohen et~al.(2021)Cohen, Kaur, Li, Kolter and
+  Talwalkar}]{cohen2021eos}
+\bibinfo{author}{Cohen, J.M.}, \bibinfo{author}{Kaur, S.}, \bibinfo{author}{Li,
+  Y.}, \bibinfo{author}{Kolter, J.Z.}, \bibinfo{author}{Talwalkar, A.},
+  \bibinfo{year}{2021}.
+\newblock \bibinfo{title}{Gradient descent on neural networks typically occurs
+  at the edge of stability}, in: \bibinfo{booktitle}{International Conference
+  on Learning Representations (ICLR)}.
+\newblock \bibinfo{note}{arXiv:2103.00065}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2103.00065}
+\bibitem[{Cohen et~al.(2022)Cohen, Ghorbani, Krishnan, Agarwal, Medapati,
+  Badura, Suo, Cardoze, Nado, Dahl and Gilmer}]{cohen2022adaptiveeos}
+\bibinfo{author}{Cohen, J.M.}, \bibinfo{author}{Ghorbani, B.},
+  \bibinfo{author}{Krishnan, S.}, \bibinfo{author}{Agarwal, N.},
+  \bibinfo{author}{Medapati, S.}, \bibinfo{author}{Badura, M.},
+  \bibinfo{author}{Suo, D.}, \bibinfo{author}{Cardoze, D.},
+  \bibinfo{author}{Nado, Z.}, \bibinfo{author}{Dahl, G.E.},
+  \bibinfo{author}{Gilmer, J.}, \bibinfo{year}{2022}.
+\newblock \bibinfo{title}{Adaptive gradient methods at the edge of stability}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2207.14484}.
+%Type = Inproceedings
+\newblock \doi{10.48550/arXiv.2207.14484}
+%Type = Inproceedings
+\bibitem[{Damian et~al.(2023)Damian, Nichani and Lee}]{damian2023selfstab}
+\bibinfo{author}{Damian, A.}, \bibinfo{author}{Nichani, E.},
+  \bibinfo{author}{Lee, J.D.}, \bibinfo{year}{2023}.
+\newblock \bibinfo{title}{Self-stabilization: The implicit bias of gradient
+  descent at the edge of stability}, in:
+  \bibinfo{booktitle}{International Conference on Learning Representations
+  (ICLR)}.
+\newblock \bibinfo{note}{arXiv:2209.15594}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2209.15594}
+\bibitem[{Huang and Mirzasoleiman(2026)}]{huang2026maskeddiffusion}
+\bibinfo{author}{Huang, J.}, \bibinfo{author}{Mirzasoleiman, B.},
+  \bibinfo{year}{2026}.
+\newblock \bibinfo{title}{Tuning the implicit regularizer of masked diffusion
+  language models: Enhancing generalization via insights from {$k$}-parity},
+  in: \bibinfo{booktitle}{International Conference on Machine Learning (ICML)}.
+\newblock \bibinfo{note}{arXiv:2601.22450}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2601.22450}
+%Type = Inproceedings
+\bibitem[{Hui and Belkin(2021)}]{huibelkin2021square}
+\bibinfo{author}{Hui, L.}, \bibinfo{author}{Belkin, M.},
+  \bibinfo{year}{2021}.
+\newblock \bibinfo{title}{Evaluation of neural architectures trained with
+  square loss vs cross-entropy in classification tasks}, in:
+  \bibinfo{booktitle}{International Conference on Learning Representations
+  (ICLR)}.
+\newblock \bibinfo{note}{arXiv:2006.07322}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2006.07322}
+%Type = Misc
+\bibitem[{Jordan et~al.(2024)Jordan, Jin, Boza, You, Cesista, Newhouse and
+  Bernstein}]{jordan2024muon}
+\bibinfo{author}{Jordan, K.}, \bibinfo{author}{Jin, Y.},
+  \bibinfo{author}{Boza, V.}, \bibinfo{author}{You, J.},
+  \bibinfo{author}{Cesista, F.}, \bibinfo{author}{Newhouse, L.},
+  \bibinfo{author}{Bernstein, J.}, \bibinfo{year}{2024}.
+\newblock \bibinfo{title}{Muon: An optimizer for hidden layers in neural
+  networks}.
+\newblock \bibinfo{howpublished}{Blog post,
+  \url{https://kellerjordan.github.io/posts/muon/}}.
+\bibitem[{Kalamkar et~al.(2019)Kalamkar, Mudigere, Mellempudi, Das, Banerjee,
+  Avancha, Vooturi, Jammalamadaka, Huang, Yuen, Yang, Park, Heinecke,
+  Georganas, Srinivasan, Kundu, Smelyanskiy, Kaul and
+  Dubey}]{kalamkar2019bfloat16}
+\bibinfo{author}{Kalamkar, D.}, \bibinfo{author}{Mudigere, D.},
+  \bibinfo{author}{Mellempudi, N.}, \bibinfo{author}{Das, D.},
+  \bibinfo{author}{Banerjee, K.}, \bibinfo{author}{Avancha, S.},
+  \bibinfo{author}{Vooturi, D.T.}, \bibinfo{author}{Jammalamadaka, N.},
+  \bibinfo{author}{Huang, J.}, \bibinfo{author}{Yuen, H.},
+  \bibinfo{author}{Yang, J.}, \bibinfo{author}{Park, J.},
+  \bibinfo{author}{Heinecke, A.}, \bibinfo{author}{Georganas, E.},
+  \bibinfo{author}{Srinivasan, S.}, \bibinfo{author}{Kundu, A.},
+  \bibinfo{author}{Smelyanskiy, M.}, \bibinfo{author}{Kaul, B.},
+  \bibinfo{author}{Dubey, P.}, \bibinfo{year}{2019}.
+\newblock \bibinfo{title}{A study of {BFLOAT16} for deep learning training}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:1905.12322}.
+%Type = Inproceedings
+\newblock \doi{10.48550/arXiv.1905.12322}
+\bibitem[{Kumar et~al.(2024)Kumar, Bordelon, Gershman and
+  Pehlevan}]{kumar2024lazytorich}
+\bibinfo{author}{Kumar, T.}, \bibinfo{author}{Bordelon, B.},
+  \bibinfo{author}{Gershman, S.J.}, \bibinfo{author}{Pehlevan, C.},
+  \bibinfo{year}{2024}.
+\newblock \bibinfo{title}{Grokking as the transition from lazy to rich training
+  dynamics}, in: \bibinfo{booktitle}{International Conference on Learning
+  Representations (ICLR)}.
+\newblock \bibinfo{note}{arXiv:2310.06110}.
+\newblock \doi{10.48550/arXiv.2310.06110}
+%Type = Inproceedings
+\bibitem[{Lee et~al.(2024)Lee, Kang, Kim and Lee}]{lee2024grokfast}
+\bibinfo{author}{Lee, J.}, \bibinfo{author}{Kang, B.G.},
+  \bibinfo{author}{Kim, K.}, \bibinfo{author}{Lee, K.M.}, \bibinfo{year}{2024}.
+\newblock \bibinfo{title}{Grokfast: Accelerated grokking by amplifying slow
+  gradients}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2405.20233}.
+\newblock \doi{10.48550/arXiv.2405.20233}
+%Type = Article
+\bibitem[{Liu et~al.(2023)Liu, Michaud and Tegmark}]{liu2023omnigrok}
+\bibinfo{author}{Liu, Z.}, \bibinfo{author}{Michaud, E.J.},
+  \bibinfo{author}{Tegmark, M.}, \bibinfo{year}{2023}.
+\newblock \bibinfo{title}{Omnigrok: Grokking beyond algorithmic data}, in:
+  \bibinfo{booktitle}{International Conference on Learning Representations
+  (ICLR)}.
+\newblock \bibinfo{note}{arXiv:2210.01117}.
+%Type = Inproceedings
+\newblock \doi{10.48550/arXiv.2210.01117}
+\bibitem[{Loshchilov and Hutter(2019)}]{loshchilov2019adamw}
+\bibinfo{author}{Loshchilov, I.}, \bibinfo{author}{Hutter, F.},
+  \bibinfo{year}{2019}.
+\newblock \bibinfo{title}{Decoupled weight decay regularization}, in:
+  \bibinfo{booktitle}{International Conference on Learning Representations
+  (ICLR)}.
+\newblock \bibinfo{note}{arXiv:1711.05101}.
+\newblock \doi{10.48550/arXiv.1711.05101}
+%Type = Inproceedings
+\bibitem[{Lyu et~al.(2024)Lyu, Jin, Li, Du, Lee and Hu}]{lyu2024dichotomy}
+\bibinfo{author}{Lyu, K.}, \bibinfo{author}{Jin, J.}, \bibinfo{author}{Li, Z.},
+  \bibinfo{author}{Du, S.S.}, \bibinfo{author}{Lee, J.D.},
+  \bibinfo{author}{Hu, W.}, \bibinfo{year}{2024}.
+\newblock \bibinfo{title}{Dichotomy of early and late phase implicit biases
+  can provably induce grokking}, in: \bibinfo{booktitle}{International
+  Conference on Learning Representations (ICLR)}.
+\newblock \bibinfo{note}{arXiv:2311.18817}.
+\newblock \doi{10.48550/arXiv.2311.18817}
+%Type = Inproceedings
+\bibitem[{Micikevicius et~al.(2018)Micikevicius, Narang, Alben, Diamos, Elsen,
+  Garcia, Ginsburg, Houston, Kuchaiev, Venkatesh and
+  Wu}]{micikevicius2018mixedprecision}
+\bibinfo{author}{Micikevicius, P.}, \bibinfo{author}{Narang, S.},
+  \bibinfo{author}{Alben, J.}, \bibinfo{author}{Diamos, G.},
+  \bibinfo{author}{Elsen, E.}, \bibinfo{author}{Garcia, D.},
+  \bibinfo{author}{Ginsburg, B.}, \bibinfo{author}{Houston, M.},
+  \bibinfo{author}{Kuchaiev, O.}, \bibinfo{author}{Venkatesh, G.},
+  \bibinfo{author}{Wu, H.}, \bibinfo{year}{2018}.
+\newblock \bibinfo{title}{Mixed precision training}, in:
+  \bibinfo{booktitle}{International Conference on Learning Representations
+  (ICLR)}.
+\newblock \bibinfo{note}{arXiv:1710.03740}.
+\newblock \doi{10.48550/arXiv.1710.03740}
+%Type = Inproceedings
+\bibitem[{Mohamadi et~al.(2024)Mohamadi, Li, Wu and
+  Sutherland}]{mohamadi2024whygrok}
+\bibinfo{author}{Mohamadi, M.A.}, \bibinfo{author}{Li, Z.},
+  \bibinfo{author}{Wu, L.}, \bibinfo{author}{Sutherland, D.J.},
+  \bibinfo{year}{2024}.
+\newblock \bibinfo{title}{Why do you grok? {A} theoretical analysis of
+  grokking modular addition}, in: \bibinfo{booktitle}{International
+  Conference on Machine Learning (ICML)}.
+\newblock \bibinfo{note}{arXiv:2407.12332}.
+%Type = Article
+\bibitem[{Nanda et~al.(2023)Nanda, Chan, Lieberum, Smith and
+  Steinhardt}]{nanda2023progress}
+\bibinfo{author}{Nanda, N.}, \bibinfo{author}{Chan, L.},
+  \bibinfo{author}{Lieberum, T.}, \bibinfo{author}{Smith, J.},
+  \bibinfo{author}{Steinhardt, J.}, \bibinfo{year}{2023}.
+\newblock \bibinfo{title}{Progress measures for grokking via mechanistic
+  interpretability}, in: \bibinfo{booktitle}{International Conference on
+  Learning Representations (ICLR)}.
+\newblock \bibinfo{note}{arXiv:2301.05217}.
+\newblock \doi{10.48550/arXiv.2301.05217}
+%Type = Article
+\bibitem[{Nguyen et~al.(2026)Nguyen, Nguyen, Truong, Nguyen, Bailey and
+  Le}]{nguyen2026spectralflattening}
+\bibinfo{author}{Nguyen, T.P.}, \bibinfo{author}{Nguyen, T.},
+  \bibinfo{author}{Truong, M.P.}, \bibinfo{author}{Nguyen, T.},
+  \bibinfo{author}{Bailey, J.}, \bibinfo{author}{Le, T.},
+  \bibinfo{year}{2026}.
+\newblock \bibinfo{title}{Spectral flattening is all {Muon} needs: How
+  orthogonalization controls learning rate and convergence}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2605.13079}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2605.13079}
+\bibitem[{Oneto et~al.(2026)Oneto, Ridella, Minisi, Coraddu and
+  Anguita}]{neucom2026grokking}
+\bibinfo{author}{Oneto, L.}, \bibinfo{author}{Ridella, S.},
+  \bibinfo{author}{Minisi, S.}, \bibinfo{author}{Coraddu, A.},
+  \bibinfo{author}{Anguita, D.}, \bibinfo{year}{2026}.
+\newblock \bibinfo{title}{Reconciling grokking with statistical learning theory
+  through the lens of norm- and stability-based generalization bounds}.
+\newblock \bibinfo{journal}{Neurocomputing}
+  \DOIprefix\doi{10.1016/j.neucom.2026.132826}.
+%Type = Article
+\bibitem[{Power et~al.(2022)Power, Burda, Edwards, Babuschkin and
+  Misra}]{power2022grokking}
+\bibinfo{author}{Power, A.}, \bibinfo{author}{Burda, Y.},
+  \bibinfo{author}{Edwards, H.}, \bibinfo{author}{Babuschkin, I.},
+  \bibinfo{author}{Misra, V.}, \bibinfo{year}{2022}.
+\newblock \bibinfo{title}{Grokking: Generalization beyond overfitting on small
+  algorithmic datasets}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2201.02177}.
+%Type = Inproceedings
+\newblock \doi{10.48550/arXiv.2201.02177}
+\bibitem[{Prieto et~al.(2025)Prieto, Barsbey, Mediano and
+  Birdal}]{prieto2025stablemax}
+\bibinfo{author}{Prieto, L.}, \bibinfo{author}{Barsbey, M.},
+  \bibinfo{author}{Mediano, P.A.M.}, \bibinfo{author}{Birdal, T.},
+  \bibinfo{year}{2025}.
+\newblock \bibinfo{title}{Grokking at the edge of numerical stability}, in:
+  \bibinfo{booktitle}{International Conference on Learning Representations
+  (ICLR)}.
+\newblock \bibinfo{note}{arXiv:2501.04697}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2501.04697}
+\bibitem[{Thilak et~al.(2024)Thilak, Littwin, Zhai, Saremi, Paiss and
+  Susskind}]{thilak2022slingshot}
+\bibinfo{author}{Thilak, V.}, \bibinfo{author}{Littwin, E.},
+  \bibinfo{author}{Zhai, S.}, \bibinfo{author}{Saremi, O.},
+  \bibinfo{author}{Paiss, R.}, \bibinfo{author}{Susskind, J.},
+  \bibinfo{year}{2024}.
+\newblock \bibinfo{title}{The slingshot effect: A late-stage optimization
+  anomaly in adam-family of optimization methods}.
+\newblock \bibinfo{journal}{Transactions on Machine Learning Research (TMLR)}.
+  \bibinfo{note}{arXiv:2206.04817}.
+%Type = Article
+\bibitem[{Truong et~al.(2026)Truong, Truong, Luu and
+  Phan}]{khanh2026normseparation}
+\bibinfo{author}{Truong, X.K.}, \bibinfo{author}{Truong, Q.H.},
+  \bibinfo{author}{Luu, D.T.}, \bibinfo{author}{Phan, T.D.},
+  \bibinfo{year}{2026}.
+\newblock \bibinfo{title}{The norm-separation delay law of grokking: A
+  first-principles theory of delayed generalization}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2603.13331}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2603.13331}
+\bibitem[{Tveit et~al.(2025)Tveit, Remseth and
+  Skogvold}]{tveit2025muongrokking}
+\bibinfo{author}{Tveit, A.}, \bibinfo{author}{Remseth, B.},
+  \bibinfo{author}{Skogvold, A.}, \bibinfo{year}{2025}.
+\newblock \bibinfo{title}{Muon optimizer accelerates grokking}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2504.16041}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2504.16041}
+\bibitem[{Varma et~al.(2023)Varma, Shah, Kenton, Kram{\'a}r and
+  Kumar}]{varma2023circuiteff}
+\bibinfo{author}{Varma, V.}, \bibinfo{author}{Shah, R.},
+  \bibinfo{author}{Kenton, Z.}, \bibinfo{author}{Kram{\'a}r, J.},
+  \bibinfo{author}{Kumar, R.}, \bibinfo{year}{2023}.
+\newblock \bibinfo{title}{Explaining grokking through circuit efficiency}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2309.02390}.
+\newblock \doi{10.48550/arXiv.2309.02390}
+%Type = Article
+\bibitem[{Verma(2026)}]{verma2026weightdecay}
+\bibinfo{author}{Verma, L.}, \bibinfo{year}{2026}.
+\newblock \bibinfo{title}{Weight decay regimes in grokking transformers: Cheap
+  online diagnostics}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2605.20441}.
+%Type = Article
+\newblock \doi{10.48550/arXiv.2605.20441}
+\bibitem[{Xu(2026)}]{xu2026multitask}
+\bibinfo{author}{Xu, Y.}, \bibinfo{year}{2026}.
+\newblock \bibinfo{title}{The geometry of multi-task grokking: Transverse
+  instability, superposition, and weight decay phase structure}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2602.18523}.
+\newblock \doi{10.48550/arXiv.2602.18523}
+\bibitem[{Zamirai et~al.(2021)Zamirai, Zhang, Aberger and
+  De~Sa}]{zamirai2021bf16}
+\bibinfo{author}{Zamirai, P.}, \bibinfo{author}{Zhang, J.},
+  \bibinfo{author}{Aberger, C.R.}, \bibinfo{author}{De~Sa, C.},
+  \bibinfo{year}{2021}.
+\newblock \bibinfo{title}{Revisiting {BFloat16} training}.
+\newblock \bibinfo{journal}{arXiv preprint arXiv:2010.06192}.
+\newblock \doi{10.48550/arXiv.2010.06192}
+%Type = Article
+\end{thebibliography}
+
+\end{document}

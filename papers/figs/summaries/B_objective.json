@@ -1,0 +1,37 @@
+{
+  "artifact": "B_objective",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "How does the objective change AdamW delay?",
+      "sources": [
+        "experiments/results/objective_family/*.jsonl"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "How variable are objective effects across seeds?",
+      "sources": [
+        "experiments/results/objective_family/*.jsonl"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "Where is the probability-MSE failure boundary?",
+      "sources": [
+        "experiments/results/objective_family/*.jsonl"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "Does Muon remove objective-dependent clock shifts?",
+      "sources": [
+        "experiments/results/objective_family/*.jsonl"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

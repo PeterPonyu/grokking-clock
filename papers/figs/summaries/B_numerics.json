@@ -1,0 +1,39 @@
+{
+  "artifact": "B_numerics",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "How does delay respond to weight decay by precision?",
+      "sources": [
+        "experiments/results/grok_numerics/*.jsonl"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "What slope and interval is supported for each dtype?",
+      "sources": [
+        "experiments/revision2026/B/censored_slopes.json",
+        "experiments/revision2026/B/balanced_slope_refit.json"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "Does high NLM alignment predict a grokking delay?",
+      "sources": [
+        "experiments/results/grok_numerics/*.jsonl"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "How does the scale-up control compare at matched weight decay?",
+      "sources": [
+        "experiments/results/grok_numerics/*.jsonl",
+        "experiments/results/grok_numerics_scaleup/*.jsonl"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

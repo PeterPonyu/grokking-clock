@@ -1,0 +1,37 @@
+{
+  "artifact": "B_lrconfound",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "What fraction converges at each learning rate?",
+      "sources": [
+        "results/ieee_gap_20260705/B/b1_muonlr/*.jsonl"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "What is the matched-rate optimizer contrast?",
+      "sources": [
+        "results/ieee_gap_20260705/B/b1_muonlr/*.jsonl"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "What happens under rate transplant?",
+      "sources": [
+        "results/ieee_gap_20260705/B/b1_muonlr/*.jsonl"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "Where is each optimizer's native-rate boundary?",
+      "sources": [
+        "results/ieee_gap_20260705/B/b1_muonlr/*.jsonl"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}
