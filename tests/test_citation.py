@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import yaml
 
 from conftest import GITHUB_URL, ROOT, ZENODO_CONCEPT, ZENODO_VERSION
@@ -64,3 +66,12 @@ def test_readme_live_door_is_the_entrance():
     lower = text.lower()
     hits = [token for token in forbidden if token in lower]
     assert not hits, f"publication/impact leak in README: {hits}"
+
+
+def test_readme_has_no_path_letter_or_runner_leaks():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert re.search(r"\b[\w./-]+\.(json|tex|md|py)\b", text, re.I) is None
+    assert re.search(r"\bB_[A-Za-z0-9_]+\b", text) is None
+    assert "gapB" not in text
+    assert "GAPB" not in text
+    assert "p=251" not in text

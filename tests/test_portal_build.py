@@ -41,7 +41,7 @@ def test_build_script_produces_site_with_relative_data():
         "Which precision regime supports the decay clock?",
         "How do delay slopes compare?",
         "How does sharpness evolve during training?",
-        "How does delay respond to weight decay at p=251?",
+        "How does delay respond to weight decay?",
         "How does the objective change AdamW delay?",
         "Launch a seeded study from the committed runners",
     ):
@@ -50,6 +50,9 @@ def test_build_script_produces_site_with_relative_data():
     assert "run_numerics.py" not in corpus
     assert "published delay" not in corpus
     assert "papers/B/main.tex" not in corpus
+    assert "p=251" not in corpus
+    assert "headline finding" not in corpus
+    assert "Linked-sweep testbed" in corpus
 
 
 def test_site_does_not_contain_experiments_omc_or_pdfs():
