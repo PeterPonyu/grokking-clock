@@ -277,7 +277,7 @@ figure.regime-plane svg {
   border-color: var(--paper) var(--contour);
 }
 
-footer.warehouse {
+footer.atlas-foot {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 0;
@@ -287,7 +287,7 @@ footer.warehouse {
   font-size: 12px;
 }
 
-footer.warehouse .sep {
+footer.atlas-foot .sep {
   margin: 0 0.45em;
   color: var(--rule);
 }

@@ -72,15 +72,14 @@ def test_consumes_figure_index_and_atlas_summaries():
         assert name in text
 
 
-def test_footer_license_doi_github_pipeline():
+def test_footer_license_doi_github():
     text = portal_corpus()
     lower = text.lower()
     assert "mit" in lower
     assert "cc by" in lower or "cc-by" in lower
     assert ZENODO_CONCEPT in text
     assert GITHUB_URL in text
-    assert "PIPELINE.md" in text
-    assert "papers/B/main.tex" in text
+    assert "atlas-foot" in text
 
 
 def test_no_venue_pdf_paths_or_emoji_or_stub():
@@ -114,6 +113,36 @@ def test_design_tokens_are_cream_terracotta_ssot():
         assert value.lower() in css.lower()
     assert "Source Serif 4" in css
     assert "Source Sans 3" in css
+
+
+FORBIDDEN_DOOR_CHROME = (
+    "warehouse",
+    "manuscript",
+    "journal",
+    "submission",
+    "main.tex",
+    "FIGURE-INDEX",
+    "PIPELINE",
+    "papers/",
+    "paper dump",
+    "Neural Networks",
+    "Neurocomputing",
+    "TMLR",
+    "JMLR",
+    "PeerJ",
+)
+
+
+def test_door_copy_has_no_document_chrome():
+    hits: list[str] = []
+    for path in PORTAL.rglob("*.tsx"):
+        if any(part in SKIP_DIR_NAMES for part in path.parts):
+            continue
+        text = path.read_text(encoding="utf-8")
+        for token in FORBIDDEN_DOOR_CHROME:
+            if token.lower() in text.lower():
+                hits.append(f"{path.relative_to(PORTAL)}:{token}")
+    assert not hits, f"document chrome in door copy: {hits}"
 
 
 def test_no_user_site_root_assets():

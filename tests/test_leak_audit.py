@@ -1,4 +1,4 @@
-"""Host leak audit: portal is a door to structure/provenance, not a paper dump."""
+"""Host leak audit: portal is a door to the delay map, not a result dump."""
 
 from __future__ import annotations
 

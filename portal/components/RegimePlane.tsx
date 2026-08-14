@@ -5,32 +5,32 @@ import { withBase } from "../lib/paths";
 
 const DOORS = {
   regimes: {
-    title: "Door · Regimes",
-    note: "INDEX plane. No results on this sheet.",
-    files: ["B_regimemap.json", "B_numerics.json", "FIGURE-INDEX.json"],
+    title: "Regimes",
+    note: "Delay plane. Contours mark basins, not estimates.",
+    files: ["B_regimemap.json", "B_numerics.json", "figures.json"],
   },
   slopes: {
-    title: "Door · Slopes",
-    note: "Opens the slope index, not a table of estimates.",
-    files: ["B_metaslope.json", "FIGURE-INDEX.json"],
+    title: "Slopes",
+    note: "Opens the delay-vs-λ slope plate, not a table of estimates.",
+    files: ["B_metaslope.json"],
   },
   eos: {
-    title: "Door · EOS",
-    note: "Opens the EOS index plate.",
-    files: ["B_eos.json", "FIGURE-INDEX.json"],
+    title: "EOS",
+    note: "Opens the stability-edge plate.",
+    files: ["B_eos.json"],
   },
   scale: {
-    title: "Door · Scale",
-    note: "Opens the scale-ladder index plate.",
-    files: ["B_scale.json", "FIGURE-INDEX.json"],
+    title: "Scale",
+    note: "Opens the four-rung capacity ladder.",
+    files: ["B_scale.json"],
   },
 } as const;
 
 type DoorId = keyof typeof DOORS;
 
 function fileHref(name: string): string {
-  if (name === "FIGURE-INDEX.json") {
-    return withBase("/data/FIGURE-INDEX.json");
+  if (name === "figures.json") {
+    return withBase("/data/figures.json");
   }
   return withBase(`/data/figs/summaries/${name}`);
 }
@@ -53,7 +53,7 @@ export function RegimePlane() {
   return (
     <figure className="regime-plane" aria-label="Regime plane">
       <svg viewBox="0 0 1000 620" role="img" aria-labelledby="map-caption">
-        <title id="map-caption">Schematic atlas plane. Contours are chrome, not results.</title>
+        <title id="map-caption">Schematic delay plane. Contours are chrome, not results.</title>
         <rect width="1000" height="620" fill="#efe6d4" />
         <g fill="none" stroke="#c45c32" strokeLinejoin="round" strokeLinecap="round">
           <path
@@ -99,7 +99,7 @@ export function RegimePlane() {
             REGIMES
           </text>
           <text className="basin-note" x="408" y="216" fontSize="11">
-            INDEX plane
+            delay plane
           </text>
         </g>
         <g className="basin" tabIndex={0} onClick={() => setDoor("slopes")} onKeyDown={(e) => e.key === "Enter" && setDoor("slopes")}>
@@ -107,7 +107,7 @@ export function RegimePlane() {
             SLOPES
           </text>
           <text className="basin-note" x="742" y="150" fontSize="11">
-            index door
+            slope plate
           </text>
         </g>
         <g className="basin" tabIndex={0} onClick={() => setDoor("eos")} onKeyDown={(e) => e.key === "Enter" && setDoor("eos")}>
@@ -115,7 +115,7 @@ export function RegimePlane() {
             EOS
           </text>
           <text className="basin-note" x="848" y="286" fontSize="11">
-            index door
+            stability edge
           </text>
         </g>
         <g className="basin" tabIndex={0} onClick={() => setDoor("scale")} onKeyDown={(e) => e.key === "Enter" && setDoor("scale")}>
@@ -123,7 +123,7 @@ export function RegimePlane() {
             SCALE
           </text>
           <text className="basin-note" x="292" y="553" fontSize="11">
-            index door
+            capacity ladder
           </text>
         </g>
       </svg>

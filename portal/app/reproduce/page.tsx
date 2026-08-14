@@ -1,7 +1,11 @@
 export default function ReproducePage() {
   return (
     <section className="plate-page">
-      <h2>Reproduce</h2>
+      <h2>Rebuild</h2>
+      <p>
+        Reproduce means rebuild: clone the archive, re-run a seeded study, and
+        compare against the committed result logs.
+      </p>
       <ul>
         <li>
           Clone{" "}
@@ -10,13 +14,18 @@ export default function ReproducePage() {
           </a>
         </li>
         <li>
-          Pointer tex <code>papers/B/main.tex</code>
+          Re-run a study: <code>python experiments/&lt;study&gt;/run_*.py</code>
         </li>
         <li>
-          Figure contract <code>papers/FIGURE-INDEX.json</code> and copied{" "}
-          <code>data/figures.json</code>
+          Numerics: <code>python experiments/grok_numerics/run_numerics.py</code>
         </li>
-        <li>Rebuild via papers/figs/PIPELINE.md</li>
+        <li>
+          EOS: <code>python experiments/eos_tiny/run_eos.py</code>
+        </li>
+        <li>
+          Scale ladder:{" "}
+          <code>python experiments/tools/run_20260707_scaleladder.py</code>
+        </li>
         <li>
           Archival binaries: concept DOI{" "}
           <a href="https://doi.org/10.5281/zenodo.21020326">10.5281/zenodo.21020326</a>
