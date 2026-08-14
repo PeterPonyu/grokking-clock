@@ -1,16 +1,18 @@
+import { AtlasFooter } from "./AtlasFooter";
 import { FoldedIndex } from "./FoldedIndex";
 import { HandsLegend } from "./HandsLegend";
-import { WarehouseFooter } from "./WarehouseFooter";
 
 export function AtlasChrome({ children }: { children: React.ReactNode }) {
   return (
     <main className="atlas" aria-label="Regime-map slope atlas">
       <header className="atlas-head">
         <div className="masthead">
-          <p className="kicker">Grokking Clock · Plate I · B_regimemap.json</p>
+          <p className="kicker">Grokking Clock · four-hand delay map</p>
           <h1 className="page-title">Regime-map atlas</h1>
           <p className="deck">
-            Folded index to the warehouse. Structure and provenance only — not a paper dump.
+            Delay as a map. Precision, objective, λ, and optimizer are the hands.
+            Folded plates open Regimes, Slopes, EOS, Scale, Methods, and a rebuild
+            path.
           </p>
         </div>
         <FoldedIndex />
@@ -19,7 +21,7 @@ export function AtlasChrome({ children }: { children: React.ReactNode }) {
         <HandsLegend />
         {children}
       </div>
-      <WarehouseFooter />
+      <AtlasFooter />
     </main>
   );
 }

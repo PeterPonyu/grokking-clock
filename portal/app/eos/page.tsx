@@ -3,14 +3,14 @@ import { withBase } from "../../lib/paths";
 export default function EosPage() {
   return (
     <section className="plate-page">
-      <h2>EOS door</h2>
-      <p>Index plate for the EOS figure id. No trajectories on this sheet.</p>
+      <h2>EOS</h2>
+      <p>Stability-edge plate. No trajectories on this sheet.</p>
       <ul>
         <li>
           <a href={withBase("/data/figs/summaries/B_eos.json")}>B_eos.json</a>
         </li>
         <li>
-          <a href={withBase("/data/FIGURE-INDEX.json")}>data/FIGURE-INDEX.json</a>
+          Rebuild locally: <code>python experiments/eos_tiny/run_eos.py</code>
         </li>
       </ul>
     </section>

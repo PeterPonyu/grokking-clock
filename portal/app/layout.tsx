@@ -39,7 +39,7 @@ const sourceSans = localFont({
 
 export const metadata: Metadata = {
   title: "Grokking Clock · Atlas",
-  description: "Warehouse atlas for PeterPonyu/grokking-clock. Structure and provenance only.",
+  description: "Grokking-delay clock and regime atlas: precision, objective, λ, optimizer.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
