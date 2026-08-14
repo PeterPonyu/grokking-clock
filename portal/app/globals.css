@@ -221,7 +221,7 @@ figure.regime-plane svg {
   position: absolute;
   right: 18px;
   bottom: 16px;
-  width: 248px;
+  width: 320px;
   background: rgba(247, 241, 228, 0.94);
   border: 1px solid var(--rule);
   border-radius: var(--radius-plate);
@@ -243,38 +243,70 @@ figure.regime-plane svg {
   font-size: 12px;
 }
 
-.plate-files {
+.plate-questions {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.plate-files a {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.plate-questions li {
+  display: grid;
+  gap: 2px;
+}
+
+.plate-questions strong {
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--gall);
+}
+
+.plate-questions span {
+  color: var(--ink-soft);
   font-size: 12px;
+  line-height: 1.4;
 }
 
-.file-mark {
-  width: 11px;
-  height: 13px;
-  border: 1px solid var(--contour);
+.science-plate {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: 52rem;
+}
+
+.science-cell {
+  margin: 0;
+  padding: 14px 16px;
   background: var(--fold);
-  position: relative;
-  flex: 0 0 auto;
+  border: 1px solid var(--rule);
+  box-shadow: 0 1px 0 var(--rule);
 }
 
-.file-mark::after {
-  content: "";
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  border-width: 0 6px 6px 0;
-  border-style: solid;
-  border-color: var(--paper) var(--contour);
+.science-cell h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gall);
+}
+
+.science-cell p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+  .science-plate {
+    grid-template-columns: 1fr;
+  }
 }
 
 footer.atlas-foot {
