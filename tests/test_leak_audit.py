@@ -18,6 +18,10 @@ LEAK_PATTERNS = (
     r"B_[A-Za-z0-9_]+\.pdf",
     r"delay–λ",
     r"delay-\\lambda",
+    r"p=251",
+    r"headline finding",
+    r"single-mechanism accounts",
+    r"gapB_common",
 )
 
 VISIBLE_PATH = re.compile(r"\b[\w./-]+\.(json|tex|md|py)\b", re.I)
@@ -92,3 +96,20 @@ def test_built_html_has_no_visible_warehouse_leaks_when_present():
         if PUBLICATION.search(html):
             hits.append(f"{path.name}:pub:{PUBLICATION.findall(html)[:4]}")
     assert not hits, hits
+
+
+def test_readme_and_workflow_comments_have_no_result_leak():
+    readme = (PORTAL.parent / "README.md").read_text(encoding="utf-8")
+    hits = [pat for pat in LEAK_PATTERNS if re.search(pat, readme, re.I)]
+    assert not hits, f"paper/post leak in README: {hits}"
+    assert VISIBLE_PATH.search(readme) is None, VISIBLE_PATH.findall(readme)
+    workflows = PORTAL.parent / ".github" / "workflows"
+    for path in workflows.glob("*.yml"):
+        comments = "\n".join(
+            line for line in path.read_text(encoding="utf-8").splitlines() if line.lstrip().startswith("#")
+        )
+        if not comments:
+            continue
+        hits = [pat for pat in LEAK_PATTERNS if re.search(pat, comments, re.I)]
+        assert not hits, f"{path.name} comments: {hits}"
+        assert PUBLICATION.search(comments) is None, PUBLICATION.findall(comments)

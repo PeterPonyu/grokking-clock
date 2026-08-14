@@ -42,12 +42,15 @@ const PUBLICATION =
   /\b(published|publication|journal|manuscript|preprint|arxiv|venue|write-?up|neural networks|neurocomputing|tmlr|jmlr|peerj|submission)\b/gi;
 const LETTER_CODE = /\bB_[A-Za-z0-9_]+\b/g;
 const FILE_PATH = /\b[\w./-]+\.(json|tex|md|py|yaml|yml|jsonl)\b/gi;
+const RESULT_CLAIM =
+  /\bheadline\s+finding\b|\bsingle[\s-]mechanism\s+accounts?\b|\bat p=\d+\b|\bn=\d+\b|\b\d+\/\d+\b/gi;
 
 export function sanitizeScience(text: string): string {
   return text
     .replace(FILE_PATH, "")
     .replace(LETTER_CODE, "")
     .replace(PUBLICATION, "")
+    .replace(RESULT_CLAIM, "")
     .replace(/\s{2,}/g, " ")
     .replace(/\s+([,.;:!?])/g, "$1")
     .replace(/^[,.;:\s]+/, "")
@@ -130,13 +133,10 @@ export function loadPlate(id: PlateId): SciencePlate {
     };
   }
   if (id === "methods") {
-    const index = readJson<RawIndex>(FIGURE_INDEX);
-    const scheme = (index.figures ?? []).find((fig) => fig.id === "B_scheme");
-    const schemeNote = sanitizeScience(scheme?.caption ?? "") || meta.note;
+    readJson<RawIndex>(FIGURE_INDEX);
     return {
       id,
-      title: meta.title,
-      note: schemeNote,
+      ...meta,
       panels: panelsFromSummary(SUMMARIES.methods, METHOD_TITLES),
     };
   }

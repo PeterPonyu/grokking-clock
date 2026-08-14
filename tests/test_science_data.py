@@ -11,7 +11,7 @@ EXPECTED_QUESTIONS = {
     "Which precision regime supports the decay clock?",
     "How do delay slopes compare?",
     "How does sharpness evolve during training?",
-    "How does delay respond to weight decay at p=251?",
+    "How does delay respond to weight decay?",
     "How does the objective change AdamW delay?",
     "Launch a seeded study from the committed runners",
 }
@@ -25,6 +25,8 @@ def test_science_loader_binds_index_and_summaries():
         assert name in text
     assert "sanitizeScience" in text
     assert "loadPlate" in text
+    assert "at p=" in text
+    assert "headline" in text and "finding" in text
 
 
 def test_pages_render_loaded_plates():
