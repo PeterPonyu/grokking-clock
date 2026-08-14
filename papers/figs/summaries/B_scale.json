@@ -1,0 +1,37 @@
+{
+  "artifact": "B_scale",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "How does delay respond to weight decay at p=251?",
+      "sources": [
+        "experiments/results/grok_numerics_scaleup/*.jsonl"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "How do final norms respond to weight decay at p=251?",
+      "sources": [
+        "experiments/results/grok_numerics_scaleup/*.jsonl"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "Is bf16 delay lambda-independent at p=251?",
+      "sources": [
+        "experiments/results/grok_numerics_scaleup/*.jsonl"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "Is bf16 final-norm lambda-independent at p=251?",
+      "sources": [
+        "experiments/results/grok_numerics_scaleup/*.jsonl"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

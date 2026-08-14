@@ -1,0 +1,39 @@
+{
+  "artifact": "B_case",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "What update rounding occurs in pure bf16?",
+      "sources": [
+        "experiments/results/grok_numerics/*.jsonl"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "Do fp32 master weights rescue decay?",
+      "sources": [
+        "experiments/results/grok_numerics/*.jsonl",
+        "experiments/results/grok_numerics_masterweight/*.jsonl"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "What fraction of decay updates is representable?",
+      "sources": [
+        "repos/grokking-clock/experiments/revision2026/B/sb25_bf16_decay_deletion.json"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "How consistent is the outcome across seeds?",
+      "sources": [
+        "experiments/results/grok_numerics/*.jsonl",
+        "experiments/results/grok_numerics_masterweight/*.jsonl"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

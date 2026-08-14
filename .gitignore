@@ -17,3 +17,11 @@ grokking-clock-v*.tar.gz
 .env.*
 credentials*
 *.pem
+
+# compiled figure tiers + Pages artifact
+papers/figs/tex/
+papers/figs/vec/
+_site/
+portal/node_modules/
+portal/.next/
+portal/out/

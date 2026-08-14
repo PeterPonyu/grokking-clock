@@ -1,0 +1,37 @@
+{
+  "artifact": "B_regimemap",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "Which precision regime supports the decay clock?",
+      "sources": [
+        "experiments/results/figures-009/numerics_verdicts.json"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "Which objectives move the clock?",
+      "sources": [
+        "experiments/results/objective_family/*.jsonl"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "Which optimizer families change the regime?",
+      "sources": [
+        "experiments/results/grok_numerics/*.jsonl"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "What boundary is supplied by EoS diagnostics?",
+      "sources": [
+        "experiments/results/figures-deepcheck/b_eos_dense_summary.json"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

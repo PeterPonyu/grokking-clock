@@ -1,0 +1,39 @@
+{
+  "artifact": "B_cliff",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "Where is the SGDM width-learning-rate cliff?",
+      "sources": [
+        "experiments/sgdm_cliff/criterion_check.json"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "Does the cliff survive the alternate success criterion?",
+      "sources": [
+        "experiments/sgdm_cliff/criterion_check.json"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "How does target structure shift the cliff?",
+      "sources": [
+        "experiments/sgdm_cliff/criterion_check.json"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "How do measured SGDM, AdamW, and Muon controls differ?",
+      "sources": [
+        "experiments/sgdm_cliff/criterion_check.json",
+        "experiments/results/sgdm_cliff/adamw_pure3_*.jsonl",
+        "experiments/results/sgdm_cliff/muon_pure3_*.jsonl"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

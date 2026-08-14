@@ -1,0 +1,37 @@
+{
+  "artifact": "B_wdcollapse",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "What per-seed delay response is observed?",
+      "sources": [
+        "experiments/results/wd_sweep/summaries.csv"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "How does censoring change the response?",
+      "sources": [
+        "experiments/revision2026/B/censored_slopes.json"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "Does weight decay move memorization or generalization time?",
+      "sources": [
+        "experiments/results/wd_sweep/*.jsonl"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "How sensitive is the level-means fit to design imbalance?",
+      "sources": [
+        "experiments/revision2026/B/balanced_slope_refit.json"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

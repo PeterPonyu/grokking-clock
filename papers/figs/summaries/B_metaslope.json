@@ -1,0 +1,37 @@
+{
+  "artifact": "B_metaslope",
+  "layout": "balanced-2x2",
+  "panel_count": 4,
+  "panels": [
+    {
+      "id": "a",
+      "question": "How do published delay slopes compare?",
+      "sources": [
+        "experiments/revision2026/B/metaslope_uncertainty.json"
+      ]
+    },
+    {
+      "id": "b",
+      "question": "What does the balanced level-means fit estimate?",
+      "sources": [
+        "experiments/revision2026/B/balanced_slope_refit.json"
+      ]
+    },
+    {
+      "id": "c",
+      "question": "Does censoring alter the estimate?",
+      "sources": [
+        "experiments/revision2026/B/censored_slopes.json"
+      ]
+    },
+    {
+      "id": "d",
+      "question": "How is uncertainty partitioned within and between studies?",
+      "sources": [
+        "experiments/revision2026/B/metaslope_uncertainty.json"
+      ]
+    }
+  ],
+  "exception_reason": null,
+  "generated_from_manifest": "papers/figs/figure_manifest.yaml"
+}

@@ -1,0 +1,190 @@
+{
+  "paper_id": "B",
+  "github": "PeterPonyu/grokking-clock",
+  "zenodo_concept_doi": "10.5281/zenodo.21020326",
+  "pipeline": "figs/PIPELINE.md",
+  "figures": [
+    {
+      "id": "B_scheme",
+      "label": "fig:scheme",
+      "generator": "figs/figpreamble.tex",
+      "summary": null,
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_scheme.tex",
+      "vec_build": "figs/vec/B_scheme.pdf",
+      "caption": "Study design and headline finding. Two published single-mechanism accounts of the grokking delay are tested in linked sweeps that factor delay against precision, objective, weight decay, and optimizer.",
+      "caption_panels": null,
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_metaslope",
+      "label": "fig:meta-slope",
+      "generator": "figs/make_B_metaslope4_r.R",
+      "summary": "figs/summaries/B_metaslope.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_metaslope.tex",
+      "vec_build": "figs/vec/B_metaslope.pdf",
+      "caption": "cross-study slopes; balanced fit; censored refit; uncertainty decomposition",
+      "caption_panels": [
+        "cross-study slopes",
+        "balanced fit",
+        "censored refit",
+        "uncertainty decomposition"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_numerics",
+      "label": "fig:numerics",
+      "generator": "figs/make_B_figs_r.R",
+      "summary": "figs/summaries/B_numerics.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_numerics.tex",
+      "vec_build": "figs/vec/B_numerics.pdf",
+      "caption": "precision response; slope intervals; NLM falsifier; scale control",
+      "caption_panels": [
+        "precision response",
+        "slope intervals",
+        "NLM falsifier",
+        "scale control"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_case",
+      "label": "fig:bf16case",
+      "generator": "figs/make_B_figs_r.R",
+      "summary": "figs/summaries/B_case.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_case.tex",
+      "vec_build": "figs/vec/B_case.pdf",
+      "caption": "bf16 rounding; master-weight rescue; effective decay; seed outcomes",
+      "caption_panels": [
+        "bf16 rounding",
+        "master-weight rescue",
+        "effective decay",
+        "seed outcomes"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_objective",
+      "label": "fig:objective",
+      "generator": "figs/make_B_figs_r.R",
+      "summary": "figs/summaries/B_objective.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_objective.tex",
+      "vec_build": "figs/vec/B_objective.pdf",
+      "caption": "AdamW objectives; seed intervals; probability-MSE boundary; Muon invariance",
+      "caption_panels": [
+        "AdamW objectives",
+        "seed intervals",
+        "probability-MSE boundary",
+        "Muon invariance"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_lrconfound",
+      "label": "fig:lrconfound",
+      "generator": "figs/make_gap20260705_B_figs_r.R",
+      "summary": "figs/summaries/B_lrconfound.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_lrconfound.tex",
+      "vec_build": "figs/vec/B_lrconfound.pdf",
+      "caption": "convergence rates; matched-rate contrast; rate transplant; native-rate boundary",
+      "caption_panels": [
+        "convergence rates",
+        "matched-rate contrast",
+        "rate transplant",
+        "native-rate boundary"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_wdcollapse",
+      "label": "fig:wdcollapse",
+      "generator": "figs/make_B_new_figs_r.R",
+      "summary": "figs/summaries/B_wdcollapse.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_wdcollapse.tex",
+      "vec_build": "figs/vec/B_wdcollapse.pdf",
+      "caption": "per-seed decay sweep; censoring; time decomposition; level-means sensitivity",
+      "caption_panels": [
+        "per-seed decay sweep",
+        "censoring",
+        "time decomposition",
+        "level-means sensitivity"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_cliff",
+      "label": "fig:cliff",
+      "generator": "figs/make_B_new_figs_r.R",
+      "summary": "figs/summaries/B_cliff.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_cliff.tex",
+      "vec_build": "figs/vec/B_cliff.pdf",
+      "caption": "SGDM cliff; criterion robustness; target shift; optimizer control",
+      "caption_panels": [
+        "SGDM cliff",
+        "criterion robustness",
+        "target shift",
+        "optimizer control"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_eos",
+      "label": "fig:eos",
+      "generator": "figs/make_B_figs_r.R",
+      "summary": "figs/summaries/B_eos.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_eos.tex",
+      "vec_build": "figs/vec/B_eos.pdf",
+      "caption": "sharpness trajectories; peak ratio; optimizer-objective split; learning-rate sensitivity",
+      "caption_panels": [
+        "sharpness trajectories",
+        "peak ratio",
+        "optimizer-objective split",
+        "learning-rate sensitivity"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_scale",
+      "label": "fig:bscale",
+      "generator": "figs/make_B_figs_r.R",
+      "summary": "figs/summaries/B_scale.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_scale.tex",
+      "vec_build": "figs/vec/B_scale.pdf",
+      "caption": "scale-up delay; scale-up norms; bf16 delay independence; bf16 norm independence",
+      "caption_panels": [
+        "scale-up delay",
+        "scale-up norms",
+        "bf16 delay independence",
+        "bf16 norm independence"
+      ],
+      "venue_flat_name": null
+    },
+    {
+      "id": "B_regimemap",
+      "label": "fig:regimemap",
+      "generator": "figs/make_B_figs_r.R",
+      "summary": "figs/summaries/B_regimemap.json",
+      "preview_svg": null,
+      "tex_build": "figs/tex/B_regimemap.tex",
+      "vec_build": "figs/vec/B_regimemap.pdf",
+      "caption": "precision regime; objective regime; optimizer regime; EoS boundary",
+      "caption_panels": [
+        "precision regime",
+        "objective regime",
+        "optimizer regime",
+        "EoS boundary"
+      ],
+      "venue_flat_name": null
+    }
+  ]
+}
