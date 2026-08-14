@@ -44,10 +44,17 @@ def test_portal_index_is_map_first_atlas():
 
 def test_type_stack_source_serif_and_sans_via_next_font():
     layout = (PORTAL / "app" / "layout.tsx").read_text(encoding="utf-8")
-    assert "next/font/google" in layout
-    assert "Source_Serif_4" in layout
-    assert "Source_Sans_3" in layout
+    assert "next/font/local" in layout
+    assert "next/font/google" not in layout
+    fonts_dir = PORTAL / "app" / "fonts"
+    committed = {p.name for p in fonts_dir.glob("*.woff2")}
+    assert "source-serif-4-latin-400-normal.woff2" in committed
+    assert "source-serif-4-latin-600-normal.woff2" in committed
+    assert "source-sans-3-latin-400-normal.woff2" in committed
+    assert "source-sans-3-latin-600-normal.woff2" in committed
+    assert (fonts_dir / "OFL.txt").is_file()
     text = portal_corpus()
+    assert "next/font/google" not in text
     for font in REQUIRED_FONTS:
         assert font in text
 

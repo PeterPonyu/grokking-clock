@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import jsonschema
@@ -41,9 +42,10 @@ def test_figure_index_and_shared_schema_exist():
 
 
 def test_warehouse_schema_matches_lab_ssot_when_present():
-    lab = Path("/home/zeyufu/Desktop/dl-research/.omx/plans/figure-index.schema.json")
-    if not lab.is_file():
-        pytest.skip("lab schema not mounted")
+    lab_env = os.environ.get("LAB_FIGURE_INDEX_SCHEMA", "").strip()
+    lab = Path(lab_env) if lab_env else None
+    if lab is None or not lab.is_file():
+        pytest.skip("lab schema not mounted (set LAB_FIGURE_INDEX_SCHEMA)")
     assert SCHEMA_PATH.read_bytes() == lab.read_bytes()
 
 
