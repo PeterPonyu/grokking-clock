@@ -35,4 +35,32 @@ def test_readme_cites_github_and_zenodo():
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     assert GITHUB_URL in text
     assert ZENODO_CONCEPT in text or "21020326" in text
-    assert "papers/B/main.tex" in text
+
+
+def test_readme_live_door_is_the_entrance():
+    lines = [
+        line.strip()
+        for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    assert lines, "README has no body"
+    assert "https://peterponyu.github.io/grokking-clock/" in lines[0]
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    forbidden = (
+        "manuscript",
+        "journal",
+        "neural networks",
+        "venue",
+        "preprint",
+        "write-up",
+        "paper pointer",
+        "papers/B/main.tex",
+        "FIGURE-INDEX",
+        "PIPELINE.md",
+        "stargazers",
+        "github stars",
+        "star this",
+    )
+    lower = text.lower()
+    hits = [token for token in forbidden if token in lower]
+    assert not hits, f"publication/impact leak in README: {hits}"

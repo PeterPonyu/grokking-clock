@@ -1,43 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { withBase } from "../lib/paths";
+import type { SciencePlate } from "../lib/science";
 
-const DOORS = {
-  regimes: {
-    title: "Regimes",
-    note: "Delay plane. Contours mark basins, not estimates.",
-    files: ["B_regimemap.json", "B_numerics.json", "figures.json"],
-  },
-  slopes: {
-    title: "Slopes",
-    note: "Opens the delay-vs-λ slope plate, not a table of estimates.",
-    files: ["B_metaslope.json"],
-  },
-  eos: {
-    title: "EOS",
-    note: "Opens the stability-edge plate.",
-    files: ["B_eos.json"],
-  },
-  scale: {
-    title: "Scale",
-    note: "Opens the four-rung capacity ladder.",
-    files: ["B_scale.json"],
-  },
-} as const;
+type DoorId = "regimes" | "slopes" | "eos" | "scale";
 
-type DoorId = keyof typeof DOORS;
-
-function fileHref(name: string): string {
-  if (name === "figures.json") {
-    return withBase("/data/figures.json");
-  }
-  return withBase(`/data/figs/summaries/${name}`);
-}
-
-export function RegimePlane() {
+export function RegimePlane({
+  plates,
+}: {
+  plates: Record<DoorId, SciencePlate>;
+}) {
   const [door, setDoor] = useState<DoorId>("regimes");
-  const plate = DOORS[door];
+  const plate = plates[door];
 
   const onKey = useCallback((event: KeyboardEvent) => {
     if (event.key === "Escape") {
@@ -130,16 +104,14 @@ export function RegimePlane() {
       <section className="plate-inset" aria-label="Focused plate">
         <h2>{plate.title}</h2>
         <p>{plate.note}</p>
-        <ul className="plate-files">
-          {plate.files.map((name) => (
-            <li key={name}>
-              <a href={fileHref(name)}>
-                <span className="file-mark" aria-hidden="true" />
-                {name}
-              </a>
+        <ol className="plate-questions">
+          {plate.panels.map((panel) => (
+            <li key={`${plate.id}-${panel.title}`}>
+              <strong>{panel.title}</strong>
+              <span>{panel.question}</span>
             </li>
           ))}
-        </ul>
+        </ol>
       </section>
     </figure>
   );

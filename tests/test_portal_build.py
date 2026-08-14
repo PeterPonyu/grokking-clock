@@ -33,6 +33,23 @@ def test_build_script_produces_site_with_relative_data():
     assert (data / "figs" / "summaries" / "B_metaslope.json").is_file()
     assert (data / "figs" / "summaries" / "B_numerics.json").is_file()
     assert (SITE / "index.html").is_file()
+    corpus = "\n".join(
+        path.read_text(encoding="utf-8", errors="replace")
+        for path in SITE.rglob("*.html")
+    )
+    for question in (
+        "Which precision regime supports the decay clock?",
+        "How do delay slopes compare?",
+        "How does sharpness evolve during training?",
+        "How does delay respond to weight decay at p=251?",
+        "How does the objective change AdamW delay?",
+        "Launch a seeded study from the committed runners",
+    ):
+        assert question in corpus, question
+    assert "B_metaslope.json" not in corpus
+    assert "run_numerics.py" not in corpus
+    assert "published delay" not in corpus
+    assert "papers/B/main.tex" not in corpus
 
 
 def test_site_does_not_contain_experiments_omc_or_pdfs():
