@@ -1,8 +1,8 @@
 # Grokking Clock
 
-**Live door:** https://peterponyu.github.io/grokking-clock/
+Project page: https://peterponyu.github.io/grokking-clock/
 
-The delay atlas opens on that door: Regimes, Slopes, EOS, Scale, Methods, and rebuild. Precision, objective, λ, and optimizer are the four hands of the clock.
+Delay atlas: Regimes, Slopes, EOS, Scale, Methods, and rebuild. Precision, objective, λ, and optimizer are the four recorded factors.
 
 Clone: [https://github.com/PeterPonyu/grokking-clock](https://github.com/PeterPonyu/grokking-clock)
 
