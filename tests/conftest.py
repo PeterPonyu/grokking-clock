@@ -14,7 +14,7 @@ PAPER_ID = "B"
 GITHUB = "PeterPonyu/grokking-clock"
 GITHUB_URL = f"https://github.com/{GITHUB}"
 ZENODO_CONCEPT = "10.5281/zenodo.21020326"
-ZENODO_VERSION = "10.5281/zenodo.21020327"
+ZENODO_VERSION = "10.5281/zenodo.21737344"
 PIPELINE = "figs/PIPELINE.md"
 
 MANIFEST_IDS = {

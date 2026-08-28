@@ -18,10 +18,10 @@ keywords:
   - loss objective
   - reproducibility
 license: MIT
-version: 1.0.0
-date-released: '2026-06-29'
+version: 1.4.0
+date-released: '2026-08-01'
 doi: 10.5281/zenodo.21020326
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.21020327
+    value: 10.5281/zenodo.21737344
     description: This version
