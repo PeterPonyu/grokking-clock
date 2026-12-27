@@ -1,0 +1,33 @@
+{"_meta": {"op": "add", "head": "stablemax", "optimizer": "adamw", "weight_decay": 0.1, "seed": 0, "lr": 0.001, "muon_lr": 0.02, "d_model": 128, "n_layers": 2, "two_over_eta_ref": 2000.0}}
+{"step": 0, "train_acc": 0.010626992210745811, "test_acc": 0.008325952105224133, "train_loss": 4.604888916015625, "test_loss": 4.602296829223633, "sharpness": 13.27940559387207, "ratio_to_2_over_eta": 0.006639702796936035}
+{"step": 500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 1000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 1500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 2000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 2500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 3000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 3500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 4000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 4500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 5000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 5500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 6000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 6500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 7000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 7500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 8000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 8500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 9000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 9500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 10000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 10500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 11000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 11500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 12000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 12500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 13000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 13500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 14000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 14500, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"step": 15000, "train_acc": 0.01089266687631607, "test_acc": 0.00992028322070837, "train_loss": NaN, "test_loss": NaN, "sharpness": NaN, "ratio_to_2_over_eta": NaN}
+{"_summary": true, "optimizer": "adamw", "head": "stablemax", "weight_decay": 0.1, "seed": 0, "memorize_step": null, "grok_step": null, "final_test_acc": 0.00992028322070837, "two_over_eta_ref": 2000.0, "sharpness_final": NaN, "sharpness_at_grok": null, "sharpness_max": 13.27940559387207}

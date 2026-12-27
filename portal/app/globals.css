@@ -1,0 +1,573 @@
+@import "../atlas-tokens.css";
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body-face), var(--font-body);
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at 12% 0%, rgba(196, 92, 50, 0.045), transparent 42%),
+    radial-gradient(ellipse at 88% 18%, rgba(139, 58, 42, 0.04), transparent 36%),
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(196, 180, 154, 0.09) 3px,
+      rgba(196, 180, 154, 0.09) 4px
+    );
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--ink);
+  text-decoration-color: var(--contour);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 3px;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  z-index: 5;
+  padding: 12px 18px;
+  background: var(--fold);
+}
+
+.skip:focus {
+  left: 12px;
+  top: 12px;
+}
+
+.atlas {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100vh;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 16px 28px 10px;
+  gap: 18px;
+}
+
+.atlas-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.masthead {
+  min-width: 0;
+}
+
+.kicker {
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--contour-deep);
+}
+
+.page-title {
+  margin: 2px 0 8px;
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: clamp(36px, 3.4vw, 48px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  color: var(--gall);
+}
+
+.deck {
+  max-width: 41rem;
+  text-wrap: pretty;
+}
+
+.head-side {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+nav.folded-index {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: -16px;
+}
+
+nav.folded-index a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 15px;
+  background: var(--fold);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-top: none;
+  border-radius: var(--radius-fold);
+  font-size: 17px;
+  text-decoration: none;
+  box-shadow: 0 1px 0 var(--rule);
+}
+
+nav.folded-index a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--contour);
+  text-decoration-thickness: 2px;
+}
+
+nav.folded-index a[aria-current="page"] {
+  background: var(--paper);
+  font-weight: 600;
+  border-bottom: 4px solid var(--contour);
+}
+
+.mode {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -12px;
+}
+
+.mode svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+.mode path {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.atlas-body {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.hands-label {
+  margin: 0 0 8px;
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--gall);
+}
+
+.hands-rule {
+  height: 1px;
+  background: var(--rule);
+  margin: 0 0 10px;
+}
+
+.hand {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 12px;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.hand:hover h3 {
+  text-decoration: underline;
+  text-decoration-color: var(--contour);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.hand-icon {
+  width: 30px;
+  height: 30px;
+  margin-top: 1px;
+  color: var(--contour);
+}
+
+.hand h3 {
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.hand p {
+  color: var(--ink-soft);
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+figure.regime-plane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 352px);
+  margin: 0;
+  background: linear-gradient(180deg, var(--paper) 0%, var(--paper-deep) 100%);
+  border: 1px solid var(--rule);
+}
+
+.map {
+  position: relative;
+  min-height: 520px;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.contours :is(path, ellipse) {
+  fill: none;
+  stroke: var(--contour);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.contours .c1 {
+  opacity: 0.55;
+}
+
+.contours .deep {
+  fill: var(--contour);
+  fill-opacity: 0.08;
+}
+
+.contours[data-on="regimes"] .basin-regimes *,
+.contours[data-on="slopes"] .basin-slopes *,
+.contours[data-on="eos"] .basin-eos *,
+.contours[data-on="scale"] .basin-scale * {
+  stroke-width: 2.8;
+}
+
+.contours[data-on="regimes"] .basin-regimes .deep,
+.contours[data-on="slopes"] .basin-slopes .deep,
+.contours[data-on="eos"] .basin-eos .deep,
+.contours[data-on="scale"] .basin-scale .deep {
+  fill-opacity: 0.26;
+}
+
+/* As on a printed map, a label interrupts the contour lines. */
+.basin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 48px;
+  padding: 4px 12px 5px;
+  background: var(--paper);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.basin-label {
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.basin-note {
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+.basin:hover .basin-label {
+  text-decoration: underline;
+  text-decoration-color: var(--contour);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+.basin[aria-pressed="true"] {
+  background: var(--fold);
+  box-shadow: 0 0 0 1px var(--rule), 0 4px 0 var(--contour);
+}
+
+.plate-inset {
+  background: var(--fold);
+  border-left: 1px solid var(--rule);
+  padding: 18px 20px 16px;
+}
+
+.plate-inset h2,
+.plate-page h2 {
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--gall);
+}
+
+.plate-inset p {
+  margin-top: 6px;
+  color: var(--ink-soft);
+}
+
+.plate-inset .drawn {
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.plate-questions {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.plate-questions strong {
+  display: block;
+  font-family: var(--font-display-face), var(--font-display);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.plate-questions span {
+  line-height: 1.35;
+}
+
+.plate-page > p {
+  margin-top: 6px;
+  max-width: 46rem;
+}
+
+.science-plate {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.science-cell {
+  padding: 18px 20px 20px;
+  background: var(--fold);
+  border: 1px solid var(--rule);
+  box-shadow: 0 1px 0 var(--rule);
+}
+
+.science-cell h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-display-face), var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--contour-deep);
+}
+
+.science-cell p {
+  font-size: 21px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+footer.atlas-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 28px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+  font-size: 17px;
+}
+
+footer.atlas-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+footer.atlas-foot span {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 1180px) {
+  .atlas-head {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .head-side {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  nav.folded-index {
+    margin-top: 0;
+    flex-wrap: wrap;
+  }
+
+  nav.folded-index a {
+    border-top: 1px solid var(--rule);
+  }
+
+  .mode {
+    margin-top: 0;
+  }
+
+  .atlas-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .hands {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 20px;
+  }
+
+  .hands-label,
+  .hands-rule {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .atlas {
+    padding: 12px 16px 8px;
+    gap: 14px;
+  }
+
+  .head-side {
+    display: block;
+  }
+
+  nav.folded-index {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  nav.folded-index a {
+    padding: 0 6px;
+    border-radius: 0 0 8px 8px;
+  }
+
+  .mode {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+  }
+
+  .kicker {
+    padding-right: 48px;
+    line-height: 1.25;
+  }
+
+  .hands {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+  }
+
+  .hand {
+    grid-template-columns: 26px 1fr;
+    gap: 9px;
+    padding: 6px 0;
+  }
+
+  .hand-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hand p {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+
+  figure.regime-plane,
+  .science-plate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map {
+    min-height: 330px;
+  }
+
+  .basin {
+    padding: 3px 7px 4px;
+  }
+
+  .basin-label {
+    font-size: 19px;
+  }
+
+  .basin-note {
+    font-size: 15px;
+  }
+
+  .plate-inset {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    padding: 14px 16px;
+  }
+
+  .science-cell {
+    padding: 14px 16px 16px;
+  }
+
+  .science-cell p {
+    font-size: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

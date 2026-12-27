@@ -1,0 +1,41 @@
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+__pycache__/
+*.pyc
+.cloud/
+.omicloud/
+.ksync/
+.tmlx/
+.ruff_cache/
+.DS_Store
+
+# local artifacts
+*.tar.gz
+grokking-clock-v*.tar.gz
+.env
+.env.*
+credentials*
+*.pem
+
+# compiled figure tiers + Pages artifact
+plotting/figs/tex/
+plotting/figs/vec/
+_site/
+portal/node_modules/
+portal/.next/
+portal/out/
+
+# secrets, local state, bulk data
+.gpt/
+!.env.example
+secrets.env
+credentials.json
+*.key
+id_rsa*
+.netrc
+spermdata/
+**/harmonized_donor_samples.csv
+**/donor_exposure*.csv
